@@ -1,5 +1,301 @@
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---- Base helpers (reused by Task 4: queue/votes/history/speaker) ----
+    function cfg() {
+      return get(/databases/$(database)/documents/config/app).data;
+    }
+    function domainOk() {
+      return !exists(/databases/$(database)/documents/config/app)
+          || cfg().get('allowedEmailDomain', '') == ''
+          || (request.auth.token.email_verified == true
+              && request.auth.token.email.lower().split('@')[1] == cfg().allowedEmailDomain.lower());
+    }
+    function signedIn() {
+      return request.auth != null
+          && request.auth.token.firebase.sign_in_provider != 'anonymous'
+          && domainOk();
+    }
+    // The speaker (a group's monitor) may run without a Google account: an
+    // anonymous sign-in is enough for the speaker role only (claim, heartbeat,
+    // nowPlaying, advancing the queue). Adding, voting and favorites still need signedIn().
+    function speakerAuth() {
+      return request.auth != null
+          && (request.auth.token.firebase.sign_in_provider == 'anonymous' || domainOk());
+    }
+    function isSelf(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Rate-limit check for one timestamp field. The field may be absent, left
+    // unchanged, or set to request.time (respecting the gap since its previous
+    // value). Works for create (resource == null) and merge updates.
+    function rlFieldOk(f, gap) {
+      return !(f in request.resource.data)
+          || (resource != null && f in resource.data
+              && request.resource.data[f] == resource.data[f])
+          || (request.resource.data[f] == request.time
+              && (resource == null || !(f in resource.data)
+                  || request.time >= resource.data[f] + gap));
+    }
+
+    // Optional string field (rate-limit keys): absent or a short string.
+    function rlKeyOk(f) {
+      return !(f in request.resource.data)
+          || (request.resource.data[f] is string && request.resource.data[f].size() <= 100);
+    }
+
+    // Config is read-only to clients (set via console / admin).
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---- Group / speaker helpers ----
+    function groupPath(g) {
+      return /databases/$(database)/documents/groups/$(g);
+    }
+    // For writes below a group (queue, votes, history). One document read.
+    function isSpeaker(g) {
+      let sp = get(groupPath(g)).data.speaker;
+      return speakerAuth() && sp != null && sp.uid == request.auth.uid;
+    }
+    // Claim (or take over) the speaker slot: only `speaker` changes, it names the
+    // caller, heartbeat is server time, and the old claim is empty, the caller's
+    // own, or stale (heartbeat older than 90 s).
+    function claimOk() {
+      let old = resource.data.speaker;
+      let sp = request.resource.data.speaker;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['speaker'])
+          && sp is map
+          && sp.keys().hasOnly(['uid', 'deviceId', 'heartbeatAt'])
+          && sp.uid == request.auth.uid
+          && sp.deviceId is string
+          && sp.heartbeatAt == request.time
+          && (old == null
+              || old.uid == request.auth.uid
+              || request.time > old.heartbeatAt + duration.value(90, 's'));
+    }
+    function nowPlayingOk(np) {
+      return np == null
+          || (np is map
+              && np.keys().hasOnly(['videoId', 'title', 'thumbnail', 'durationSec', 'addedByName', 'startedAt',
+                                    'channelTitle', 'addedByUid'])
+              && (!('channelTitle' in np) || (np.channelTitle is string && np.channelTitle.size() <= 200))
+              && (!('addedByUid' in np) || (np.addedByUid is string && np.addedByUid.size() <= 128))
+              && np.keys().hasAll(['videoId', 'title', 'thumbnail', 'durationSec', 'addedByName', 'startedAt'])
+              && np.videoId is string
+              && np.title is string
+              && np.thumbnail is string
+              && np.durationSec is int
+              && np.durationSec > 0
+              && np.durationSec <= 900
+              && np.addedByName is string
+              && np.startedAt is timestamp
+              // Back-dating is allowed (startedAt = now - position on resume/seek).
+              && np.startedAt <= request.time);
+    }
+    // The current speaker may change only nowPlaying and its own heartbeatAt
+    // (to request.time), or release the slot (speaker = null) when it stops.
+    // A heartbeat-only update goes through here too.
+    // Repeat for the room: "one" (on: the current song plays again) or "off".
+    // Any signed-in person may change it, and nothing else in the same write.
+    function repeatUpdateOk() {
+      return signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repeat'])
+          && request.resource.data.repeat in ['off', 'one'];
+    }
+    // Skip the song that's playing: a signed-in person asks; the page keeping the room
+    // going sees it and moves on. Only skipRequest changes, for the current song, now.
+    function skipRequestOk() {
+      return signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['skipRequest'])
+          && request.resource.data.skipRequest.keys().hasOnly(['videoId', 'at', 'byUid'])
+          && resource.data.get('nowPlaying', null) != null
+          && request.resource.data.skipRequest.videoId == resource.data.nowPlaying.videoId
+          && request.resource.data.skipRequest.at == request.time
+          && request.resource.data.skipRequest.byUid == request.auth.uid;
+    }
+    // A queued song's fields.
+    function queueSongOk(d, vid) {
+      return d.keys().hasOnly(['videoId', 'title', 'channelTitle', 'thumbnail', 'durationSec',
+                               'addedByUid', 'addedByName', 'addedAt', 'entryId', 'pos'])
+          && vid.matches('^[A-Za-z0-9_-]{11}$')
+          && d.videoId == vid
+          && d.title is string
+          && d.title.size() <= 200
+          && d.channelTitle is string
+          && d.channelTitle.size() <= 200
+          && d.thumbnail is string
+          && d.thumbnail.size() <= 500
+          && d.thumbnail.matches('^https://i[0-9]?[.]ytimg[.]com/.*')
+          && d.durationSec is int
+          && d.durationSec > 0
+          && d.durationSec <= 900
+          && d.addedByUid is string
+          && d.addedByName is string
+          && d.addedByName.size() <= 80
+          && d.addedAt == request.time
+          && d.entryId is string
+          && d.entryId.matches('^[A-Za-z0-9_-]{16,}$')
+          && d.pos is number;
+    }
+    // What the speaker may put in nowPlaying (anything else is refused):
+    //  - nothing (null): the queue ran out;
+    //  - the same song with only startedAt moved: repeat (starts again now), or
+    //    resume/seek (back-dated);
+    //  - a queued song, starting now, taken out of the queue in the same write,
+    //    with the queue's own title, picture, length and who added it.
+    function nowPlayingChangeOk(g) {
+      let old = resource.data.get('nowPlaying', null);
+      let np = request.resource.data.get('nowPlaying', null);
+      return np == old
+          || np == null
+          || (nowPlayingOk(np)
+              && ((old != null && np.diff(old).affectedKeys().hasOnly(['startedAt']))
+                  || startsQueuedSong(g, np)));
+    }
+    function startsQueuedSong(g, np) {
+      let qp = /databases/$(database)/documents/groups/$(g)/queue/$(np.videoId);
+      let q = get(qp).data;
+      return np.startedAt == request.time
+          && !existsAfter(qp)
+          && np.title == q.title
+          && np.thumbnail == q.thumbnail
+          && np.durationSec == q.durationSec
+          && np.addedByName == q.addedByName
+          && np.get('channelTitle', '') == q.get('channelTitle', '')
+          && np.get('addedByUid', '') == q.get('addedByUid', '');
+    }
+    function speakerUpdateOk(g) {
+      let old = resource.data.speaker;
+      let sp = request.resource.data.speaker;
+      return old != null && old.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nowPlaying', 'speaker'])
+          && (sp == old
+              || sp == null
+              || (sp is map
+                  && sp.diff(old).affectedKeys().hasOnly(['heartbeatAt'])
+                  && sp.heartbeatAt == request.time))
+          && nowPlayingChangeOk(g);
+    }
+
+    // ---- Queue helpers ----
+    // The speaker takes a song out of the queue only to start playing it: the same
+    // write sets nowPlaying to that video, starting now (see advance() in
+    // services/speaker.js). It can't quietly delete other people's songs.
+    function speakerStartsSong(g, vid) {
+      let np = getAfter(groupPath(g)).data.get('nowPlaying', null);
+      return isSpeaker(g)
+          && np != null
+          && np.videoId == vid
+          && np.startedAt == request.time;
+    }
+    function rlAfter() {
+      return getAfter(/databases/$(database)/documents/rateLimits/$(request.auth.uid)).data;
+    }
+    // Groups: public read; signed-in create (at most one a minute: the same
+    // write sets rateLimits/{uid}.lastGroupAt); updates are the speaker claim or
+    // speaker-only nowPlaying/heartbeat writes. No deletes.
+    match /groups/{gid} {
+      allow read: if true;
+      allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['name', 'slug', 'createdBy', 'createdAt', 'nowPlaying', 'speaker'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
+          && request.resource.data.slug is string
+          && request.resource.data.slug.matches('^[a-z0-9-]{1,40}$')
+          && request.resource.data.slug == gid
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.nowPlaying == null
+          && request.resource.data.speaker == null
+          && rlAfter().get('lastGroupAt', null) == request.time;
+      allow update: if (speakerAuth() && (claimOk() || speakerUpdateOk(gid))) || repeatUpdateOk() || skipRequestOk();
+
+      // Queue doc id = YouTube video id.
+      match /queue/{vid} {
+        allow read: if true;
+        // Add = batch with rateLimits/{uid} {lastAddAt: request.time (gap checked there),
+        // lastAddKey: '<gid>/<vid>'}. The key names exactly one song, so one batch
+        // can't add several songs under a single rate-limit stamp.
+        allow create: if queueSongOk(request.resource.data, vid)
+            && signedIn()
+            && request.resource.data.addedByUid == request.auth.uid
+            && exists(groupPath(gid))
+            && rlAfter().lastAddAt == request.time
+            && rlAfter().get('lastAddKey', '') == gid + '/' + vid;
+        // The queue plays in `pos` order (first added = first played; adds use the
+        // add time). Any signed-in person may reorder (change only `pos`). A song
+        // may be removed by the person who added it or the space's creator; the
+        // speaker removes a song only as it starts playing it.
+        allow update: if signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pos'])
+            && request.resource.data.pos is number;
+        allow delete: if (signedIn()
+                && (resource.data.get('addedByUid', '') == request.auth.uid
+                    || get(groupPath(gid)).data.get('createdBy', '') == request.auth.uid))
+            || speakerStartsSong(gid, vid);
+      }
+
+      match /history/{hid} {
+        allow read: if true;
+        allow create: if isSpeaker(gid)
+            && request.resource.data.keys().hasOnly(['videoId', 'title', 'thumbnail', 'addedByName', 'playedAt', 'finalScore', 'skipped'])
+            && request.resource.data.videoId is string
+            && request.resource.data.title is string
+            && request.resource.data.thumbnail is string
+            && request.resource.data.addedByName is string
+            && request.resource.data.playedAt == request.time
+            && (!('finalScore' in request.resource.data) || request.resource.data.finalScore is int)
+            && request.resource.data.skipped is bool;
+        allow delete: if isSpeaker(gid);
+      }
+    }
+
+    match /users/{uid} {
+      allow read: if resource.data.favoritesPublic == true || isSelf(uid);
+      allow delete: if isSelf(uid) && signedIn();
+      allow create, update: if isSelf(uid) && signedIn()
+          && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'customPhoto', 'favoritesPublic', 'favoritesUpdatedAt'])
+          && (!('favoritesPublic' in request.resource.data) || request.resource.data.favoritesPublic is bool)
+          // Own profile picture: a small image data URL (lib/avatar.js keeps it under 200,000 chars).
+          && (!('customPhoto' in request.resource.data)
+              || (request.resource.data.customPhoto is string
+                  && request.resource.data.customPhoto.size() <= 200000
+                  && request.resource.data.customPhoto.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')))
+          // Discover sorts by favoritesUpdatedAt: when it changes it must be server time.
+          && (!('favoritesUpdatedAt' in request.resource.data)
+              || (resource != null && 'favoritesUpdatedAt' in resource.data
+                  && request.resource.data.favoritesUpdatedAt == resource.data.favoritesUpdatedAt)
+              || request.resource.data.favoritesUpdatedAt == request.time);
+
+      match /favorites/{vid} {
+        allow read: if isSelf(uid)
+            || get(/databases/$(database)/documents/users/$(uid)).data.get('favoritesPublic', false) == true;
+        allow delete: if isSelf(uid) && signedIn();
+        allow create, update: if isSelf(uid) && signedIn()
+            && request.resource.data.keys().hasOnly(['videoId', 'title', 'channelTitle', 'thumbnail', 'savedAt', 'fromGroupId'])
+            && request.resource.data.get('videoId', vid) == vid;
+      }
+    }
+
+    // 1 add / 10 s, 1 new music space / 60 s (lastVote* are left from voting).
+    match /rateLimits/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid) && signedIn()
+          && request.resource.data.keys().hasOnly(['lastVoteAt', 'lastAddAt', 'lastVoteKey', 'lastAddKey', 'lastGroupAt'])
+          // Existing fields must survive (no resetting a limit by dropping it).
+          && (resource == null || request.resource.data.keys().hasAll(resource.data.keys()))
+          && rlFieldOk('lastVoteAt', duration.value(2, 's'))
+          && rlFieldOk('lastAddAt', duration.value(10, 's'))
+          && rlFieldOk('lastGroupAt', duration.value(60, 's'))
+          && rlKeyOk('lastVoteKey')
+          && rlKeyOk('lastAddKey');
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

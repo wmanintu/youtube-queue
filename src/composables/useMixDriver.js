@@ -1,0 +1,159 @@
+// Keeps a room's queue moving. Every open mix page plays the music, but only
+// one of them per room (the "driver", recorded as the group's speaker claim)
+// moves to the next song, so a song is never skipped twice. The driver is
+// picked by itself: an open page takes the job whenever no other page has
+// checked in for 90 s, and gives it up when it closes or switches room.
+// Signed-out visitors get an anonymous session just for this.
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { useAuthStore } from '../stores/auth.js'
+import {
+  advance, claimSpeaker, cleanupHistory, getDeviceId, releaseSpeaker, startHeartbeat, watchClaim,
+} from '../services/speaker.js'
+import { shouldSkipOnError } from '../lib/speakerLogic.js'
+import { isSpeakerOnline, toMillis } from '../lib/queue.js'
+import { isPastEnd } from '../lib/clock.js'
+
+export const CLAIM_CHECK_MS = 15_000
+export const TICK_MS = 5_000
+// Move on this long after a song's end even if no player reported it ended.
+export const END_GRACE_SEC = 10
+// A player's "ended" only counts this close to the song's real end, so someone
+// dragging their own video to the end doesn't skip it for everyone.
+export const ENDED_WINDOW_SEC = 15
+const HOUR_MS = 60 * 60 * 1000
+
+const startedMs = (np) => (np?.startedAt != null ? toMillis(np.startedAt) : null)
+
+export function useMixDriver({ group, songs, serverNow }) {
+  const auth = useAuthStore()
+  const deviceId = getDeviceId()
+  const driving = ref(false)
+  let drivingId = null
+  let claiming = false
+  let advancing = false
+  let disposed = false
+  let stopHeartbeat = null
+  let unsubClaim = null
+  let cleanupTimer = null
+  let tickTimer = null
+
+  const gid = () => group.value?.id ?? null
+  const nowPlaying = () => group.value?.nowPlaying ?? null
+
+  async function tryClaim() {
+    const g = group.value
+    if (disposed || driving.value || claiming || !g) return
+    const sp = g.speaker
+    if (sp && sp.deviceId !== deviceId && isSpeakerOnline(sp, serverNow())) return
+    claiming = true
+    try {
+      const uid = await auth.speakerUid()
+      if (disposed || gid() !== g.id) return
+      const r = await claimSpeaker(g.id, uid, deviceId, { nowMs: serverNow() })
+      if (r !== 'claimed') return
+      if (disposed || gid() !== g.id) return void releaseSpeaker(g.id, deviceId).catch(() => {})
+      startDriving(g.id)
+    } catch (e) {
+      console.warn('could not take over moving the queue', e)
+    } finally {
+      claiming = false
+    }
+  }
+
+  function startDriving(id) {
+    drivingId = id
+    driving.value = true
+    stopHeartbeat = startHeartbeat(id)
+    unsubClaim = watchClaim(id, deviceId, () => stopDriving(false))
+    const cleanup = () => cleanupHistory(id).catch((e) => console.warn('history cleanup failed', e))
+    cleanup()
+    cleanupTimer = setInterval(cleanup, HOUR_MS)
+    tickTimer = setInterval(tick, TICK_MS)
+    tick()
+  }
+
+  function stopDriving(release) {
+    if (stopHeartbeat) stopHeartbeat()
+    if (unsubClaim) unsubClaim()
+    stopHeartbeat = unsubClaim = null
+    clearInterval(cleanupTimer)
+    clearInterval(tickTimer)
+    const id = drivingId
+    drivingId = null
+    driving.value = false
+    if (release && id) releaseSpeaker(id, deviceId).catch(() => {})
+  }
+
+  async function doAdvance(finished, skipped) {
+    if (advancing || !driving.value) return
+    advancing = true
+    try {
+      await advance(drivingId, finished, { skipped })
+    } catch (e) {
+      console.warn("couldn't move to the next song", e)
+    } finally {
+      advancing = false
+    }
+  }
+
+  // Someone asked to skip this play of the song (made after it started).
+  function skipWanted(np) {
+    const req = group.value?.skipRequest
+    if (!req || req.videoId !== np.videoId || req.at == null) return false
+    const sa = startedMs(np)
+    return sa != null && toMillis(req.at) >= sa
+  }
+
+  // Start the queue when idle; move on once the song is well past its end, or skipped.
+  function tick() {
+    if (!driving.value || advancing) return
+    const np = nowPlaying()
+    if (!np) {
+      if (songs.value.length) doAdvance(null, false)
+      return
+    }
+    const sa = startedMs(np)
+    if (sa == null) return // just started; server time still on its way
+    if (skipWanted(np)) return doAdvance(np, true)
+    if (isPastEnd((serverNow() - sa) / 1000, (np.durationSec || 0) + END_GRACE_SEC)) doAdvance(np, false)
+  }
+
+  // This device's player finished the song.
+  function onEnded(videoId) {
+    const np = nowPlaying()
+    if (!driving.value || !np || np.videoId !== videoId) return
+    const sa = startedMs(np)
+    if (sa != null && (serverNow() - sa) / 1000 < (np.durationSec || 0) - ENDED_WINDOW_SEC) return
+    doAdvance(np, false)
+  }
+
+  // This device's player can't play the song (removed / not embeddable): skip it.
+  function onError(videoId, code) {
+    const np = nowPlaying()
+    if (!driving.value || !np || np.videoId !== videoId || !shouldSkipOnError(code)) return
+    doAdvance(np, true)
+  }
+
+  watch(gid, (id) => {
+    if (drivingId && id !== drivingId) stopDriving(true)
+    tryClaim()
+  }, { immediate: true })
+  // The page that kept the room going left (claim cleared) or another took over: check at once.
+  watch(() => group.value?.speaker?.deviceId ?? null, () => tryClaim())
+  watch(() => [nowPlaying()?.videoId ?? null, startedMs(nowPlaying()), songs.value.length,
+    group.value?.skipRequest?.at != null ? toMillis(group.value.skipRequest.at) : null], tick)
+  const checkTimer = setInterval(tryClaim, CLAIM_CHECK_MS)
+
+  // Closing the tab: free the job so another open page takes over at once.
+  const onPageHide = () => stopDriving(true)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide)
+
+  onBeforeUnmount(() => {
+    disposed = true
+    clearInterval(checkTimer)
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
+    stopDriving(true)
+  })
+
+  return { driving, onEnded, onError, tryClaim }
+}

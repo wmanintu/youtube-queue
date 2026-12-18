@@ -1,0 +1,81 @@
+@use "bulma/sass" with (
+  $primary: #7c3aed
+);
+
+// Minimal switch (checkbox.switch + label) for the favorites privacy toggle.
+input.switch {
+  appearance: none;
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: #b5b5b5;
+  vertical-align: middle;
+  margin-right: 0.6rem;
+  cursor: pointer;
+  transition: background 0.15s;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0.2rem;
+    left: 0.2rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s;
+  }
+  &:checked { background: #7c3aed; }
+  &:checked::after { left: 1.45rem; }
+  & + label { cursor: pointer; vertical-align: middle; }
+}
+
+.avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  font-weight: 600;
+}
+
+// ---- Responsive polish ----
+// Let flex children shrink so long titles wrap instead of overflowing the page.
+.media-content, .column { min-width: 0; }
+.media-content p, .group-card .title, .navbar-item { overflow-wrap: anywhere; }
+.media .media-right { flex-shrink: 0; }
+body { overflow-x: clip; }
+
+// Touch screens: tap targets of at least 44 px (overrides Bulma's is-small).
+@media (pointer: coarse), screen and (max-width: 1023px) {
+  .button.is-small,
+  .buttons.are-small .button,
+  .favorite-button .button,
+  .vote-buttons .button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .modal-card-head .delete,
+  .notification > .delete { min-width: 44px; min-height: 44px; }
+  .navbar-burger { width: 3.25rem; height: 3.25rem; }
+}
+
+// The navbar follows the light/dark theme; a hairline keeps it apart from the page.
+.navbar { border-bottom: 1px solid var(--bulma-border-weak, rgba(128, 128, 128, 0.2)); }
+.theme-toggle { font-size: 1.1rem; text-decoration: none; }
+
+// Flat lists: rows separated by a thin line instead of boxed cards.
+.flat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--bulma-border-weak);
+  &:last-child { border-bottom: none; }
+}
+.group-list { margin: 0.5rem 0 1rem; }
+.profile-link { color: inherit; padding: 0.5rem; border-radius: 6px; }
+.profile-link:hover { background: var(--bulma-scheme-main-bis); }
