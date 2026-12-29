@@ -1,5 +1,6 @@
 <script setup>
 import { useAuthStore } from '../stores/auth.js'
+import RemoveSongButton from './RemoveSongButton.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { computed } from 'vue'
 import { canRemoveSong } from '../lib/queue.js'
@@ -13,11 +14,20 @@ const props = defineProps({
   groupId: { type: String, required: true },
   canUp: { type: Boolean, default: false },
   canDown: { type: Boolean, default: false },
-  busy: { type: Boolean, default: false },
+  startsIn: { type: Number, default: null }, // seconds until it plays; null = not known
   ownerUid: { type: String, default: '' }, // who made the music space
 })
 const emit = defineEmits(['up', 'down', 'remove'])
 const auth = useAuthStore()
+const length = computed(() => {
+  const s = Math.round(props.song.durationSec || 0)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
+const when = computed(() => {
+  if (props.startsIn == null) return ''
+  const min = Math.round(props.startsIn / 60)
+  return min < 1 ? t('queue.soon') : t('queue.inMin', { n: min })
+})
 const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.ownerUid))
 </script>
 
@@ -29,6 +39,7 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
       <div class="song-text">
         <p class="has-text-weight-semibold song-title">{{ song.title }}</p>
         <p class="is-size-7 has-text-grey">{{ song.channelTitle }} · {{ t('queue.addedBy', { name: song.addedByName }) }}</p>
+        <p class="is-size-7 song-when">{{ length }}<template v-if="when"> · {{ when }}</template></p>
       </div>
     </div>
     <div class="is-flex is-align-items-center is-justify-content-flex-end song-actions">
@@ -38,7 +49,7 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
           type="button"
           :aria-label="t('queue.moveUp')"
           :title="t('queue.moveUp')"
-          :disabled="!canUp || busy"
+          :disabled="!canUp"
           @click="emit('up')"
         ><span class="icon" aria-hidden="true"><i class="bi bi-arrow-up"></i></span></button>
         <button
@@ -46,18 +57,10 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
           type="button"
           :aria-label="t('queue.moveDown')"
           :title="t('queue.moveDown')"
-          :disabled="!canDown || busy"
+          :disabled="!canDown"
           @click="emit('down')"
         ><span class="icon" aria-hidden="true"><i class="bi bi-arrow-down"></i></span></button>
-        <button
-          v-if="canRemove"
-          class="button is-small remove-song"
-          type="button"
-          :aria-label="t('queue.remove')"
-          :title="t('queue.remove')"
-          :disabled="busy"
-          @click="emit('remove')"
-        ><span class="icon" aria-hidden="true"><i class="bi bi-x-lg"></i></span></button>
+        <RemoveSongButton v-if="canRemove" :title="song.title" @remove="emit('remove')" />
       </div>
       <FavoriteButton :video="song" :group-id="groupId" />
     </div>
@@ -76,6 +79,7 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
   .has-queue-actions .song-actions { margin-left: auto; }
 }
 .song-text { min-width: 0; }
+.song-when { font-family: var(--ms-mono); }
 .song-rank { width: 1.25rem; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
 .song-thumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; flex: none; }
 .song-actions { margin-left: auto; }

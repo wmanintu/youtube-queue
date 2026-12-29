@@ -20,4 +20,6 @@ export const routes = [
 export default createRouter({
   history: createWebHistory(),
   routes,
+  // A new page starts at its top; Back returns to where you were.
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
 })

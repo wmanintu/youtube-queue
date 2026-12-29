@@ -124,3 +124,13 @@ export function canRemoveSong(song, user, ownerUid) {
   if (!user?.uid || !song) return false
   return song.addedByUid === user.uid || (!!ownerUid && ownerUid === user.uid)
 }
+
+// Seconds until each song in `songs` starts, when the first starts in `waitSec`.
+export function startsIn(songs, waitSec) {
+  let at = waitSec
+  return songs.map((s) => {
+    const mine = at
+    at += s.durationSec || 0
+    return mine
+  })
+}

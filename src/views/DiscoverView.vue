@@ -6,7 +6,10 @@ import { profilePhoto } from '../lib/avatar.js'
 import { watchGroups } from '../services/groups.js'
 import GroupHistoryCard from '../components/GroupHistoryCard.vue'
 import MusicCharts from '../components/MusicCharts.vue'
+import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
+
+usePageTitle(() => t('discover.title'))
 
 const profiles = ref([])
 const counts = ref({})

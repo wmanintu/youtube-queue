@@ -111,6 +111,7 @@ function setVolume(e) {
   const v = Math.min(100, Math.max(1, Number(e.target.value) || 100))
   volume.value = v
   store(VOLUME_KEY, String(v))
+  if (muted.value) return soundOn() // turning the volume up means wanting to hear it
   try { player?.setVolume?.(v) } catch { /* ignore */ }
 }
 
@@ -221,6 +222,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The song and the queue stay in view under the video on wide, low screens. */
+.mix-player { max-width: max(20rem, calc(68vh * 16 / 9)); }
 .player-frame {
   position: relative;
   width: 100%;

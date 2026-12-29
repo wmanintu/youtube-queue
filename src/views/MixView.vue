@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { watchGroupBySlug } from '../services/groups.js'
 import { moveSong, removeSong, watchQueue } from '../services/queue.js'
-import { canRemoveSong, movedPos, visibleNowPlaying } from '../lib/queue.js'
+import { canRemoveSong, movedPos, toMillis, visibleNowPlaying } from '../lib/queue.js'
 import { watchServerOffset } from '../services/serverTime.js'
 import NowPlaying from '../components/NowPlaying.vue'
 import UpNextList from '../components/UpNextList.vue'
@@ -15,6 +15,9 @@ import MixPlayer from '../components/MixPlayer.vue'
 import RepeatButton from '../components/RepeatButton.vue'
 import SkipButton from '../components/SkipButton.vue'
 import { useMixDriver } from '../composables/useMixDriver.js'
+import RemoveSongButton from '../components/RemoveSongButton.vue'
+import SkeletonRows from '../components/SkeletonRows.vue'
+import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
 const route = useRoute()
@@ -77,11 +80,10 @@ onBeforeUnmount(() => {
 
 
 // ---- Reorder / remove (signed in) ----
-const busyId = ref(null)
+// Changes show at once (Firestore applies them here first, and takes them back if
+// the server refuses), so the buttons never wait for the server.
 const opError = ref('')
-async function run(songId, op) {
-  if (busyId.value) return
-  busyId.value = songId
+async function run(op) {
   opError.value = ''
   try {
     await op()
@@ -90,8 +92,6 @@ async function run(songId, op) {
     opError.value = e?.code === 'permission-denied'
       ? t('mix.errSignIn')
       : t('mix.errQueue')
-  } finally {
-    busyId.value = null
   }
 }
 // i = index in the full queue (songs); dir -1 = up, +1 = down.
@@ -99,11 +99,10 @@ function move(i, dir) {
   const pos = movedPos(songs.value, i, dir)
   if (pos == null) return
   const song = songs.value[i]
-  run(song.id, () => moveSong(group.value.id, song.id, pos))
+  run(() => moveSong(group.value.id, song.id, pos))
 }
 function remove(song) {
-  if (!window.confirm(t('mix.confirmRemove', { title: song.title }))) return
-  run(song.id, () => removeSong(group.value.id, song.id))
+  run(() => removeSong(group.value.id, song.id))
 }
 
 const queuedIds = computed(() => songs.value.map((s) => s.id))
@@ -113,6 +112,27 @@ const nowPlayingId = computed(() => group.value?.nowPlaying?.videoId ?? null)
 // (waiting to start), and "Up next" lists the rest.
 const firstWaiting = computed(() => (!shownNowPlaying.value && songs.value.length ? songs.value[0] : null))
 const upNextStart = computed(() => (firstWaiting.value ? 1 : 0))
+// Seconds until the first song under "Up next" starts. Not known while repeat is on.
+const waitSec = computed(() => {
+  if ((group.value?.repeat ?? 'off') !== 'off') return null
+  if (firstWaiting.value) return firstWaiting.value.durationSec || 0
+  const np = shownNowPlaying.value
+  if (!np) return 0
+  const started = toMillis(np.startedAt)
+  const pos = Number.isFinite(started) ? (nowTick.value + offsetMs.value - started) / 1000 : 0
+  return Math.max(0, (np.durationSec || 0) - Math.max(0, pos))
+})
+const upNextTotal = computed(() => {
+  const list = songs.value.slice(upNextStart.value)
+  if (!list.length) return ''
+  const min = Math.max(1, Math.round(list.reduce((sum, s) => sum + (s.durationSec || 0), 0) / 60))
+  return t(list.length === 1 ? 'queue.totalOne' : 'queue.total', { n: list.length, min })
+})
+usePageTitle(() => {
+  const g = group.value
+  if (!g) return loaded.value ? t('mix.notFound') : ''
+  return shownNowPlaying.value ? `▶ ${shownNowPlaying.value.title} · ${g.name}` : g.name
+})
 const queuedSet = computed(() => new Set(queuedIds.value))
 
 // Wide screens: History beside the video. Phones/tablets: Up next / History tabs.
@@ -146,7 +166,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
 
 <template>
   <section class="section mix-view">
-    <p v-if="!loaded" class="has-text-grey">{{ t('mix.loading') }}</p>
+    <SkeletonRows v-if="!loaded" />
     <div v-else-if="!group" class="mix-missing">
       <h1 class="title">{{ t('mix.notFound') }}</h1>
       <p>{{ t('mix.notFoundText', { slug: route.params.slug }) }}</p>
@@ -171,18 +191,20 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
           <NowPlaying :now-playing="shownNowPlaying || firstWaiting" :pending="!!firstWaiting" :group-id="group.id">
             <div v-if="firstWaiting && auth.isSignedIn" class="buttons has-addons mt-2 mb-0 queue-actions first-actions">
               <button class="button is-small move-down" type="button" :aria-label="t('queue.moveDown')" :title="t('queue.moveDown')"
-                :disabled="songs.length < 2 || !!busyId" @click="move(0, 1)"><span class="icon" aria-hidden="true"><i class="bi bi-arrow-down"></i></span></button>
-              <button v-if="canRemoveSong(firstWaiting, auth.user, group.createdBy)" class="button is-small remove-song" type="button" :aria-label="t('queue.remove')"
-                :title="t('queue.remove')" :disabled="!!busyId" @click="remove(firstWaiting)"><span class="icon" aria-hidden="true"><i class="bi bi-x-lg"></i></span></button>
+                :disabled="songs.length < 2" @click="move(0, 1)"><span class="icon" aria-hidden="true"><i class="bi bi-arrow-down"></i></span></button>
+              <RemoveSongButton v-if="canRemoveSong(firstWaiting, auth.user, group.createdBy)" :key="firstWaiting.id" :title="firstWaiting.title" @remove="remove(firstWaiting)" />
             </div>
           </NowPlaying>
 
           <div class="queue-head slash-head mt-6">
-            <h2 class="title is-5 mb-0 list-title">{{ searching ? t('mix.addSong') : showHistory ? t('mix.history') : t('mix.upNext') }}</h2>
+            <div>
+              <h2 class="title is-5 mb-0 list-title">{{ searching ? t('mix.addSong') : showHistory ? t('mix.history') : t('mix.upNext') }}</h2>
+              <p v-if="!searching && !showHistory && upNextTotal" class="is-size-7 has-text-grey queue-total">{{ upNextTotal }}</p>
+            </div>
             <div class="queue-tools">
-              <button v-if="auth.isSignedIn && !wide" class="button is-ghost round-icon search-toggle" :class="{ 'is-on': searching }" type="button"
-                :aria-expanded="searching" :aria-label="t('mix.searchSong')" :title="searching ? t('mix.hideSearch') : t('mix.searchSong')" @click="toggleSearch">
-                <span class="icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+              <button v-if="auth.isSignedIn && !wide" class="button is-small search-toggle" :class="{ 'is-primary': !searching }" type="button"
+                :aria-expanded="searching" :title="searching ? t('mix.hideSearch') : t('mix.searchSong')" @click="toggleSearch">
+                <span class="icon" aria-hidden="true"><i class="bi" :class="searching ? 'bi-x-lg' : 'bi-plus-lg'"></i></span><span>{{ searching ? t('common.close') : t('mix.addSong') }}</span>
               </button>
               <button class="button is-ghost round-icon history-toggle" :class="{ 'is-on': showHistory && !searching }" type="button"
                 :aria-pressed="showHistory && !searching" :aria-label="t('mix.history')" :title="showHistory ? t('mix.backToUpNext') : t('mix.showHistory')" @click="toggleHistory">
@@ -191,7 +213,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
             </div>
           </div>
 
-          <!-- Phones: the search icon shows the search here, in place of the list. -->
+          <!-- Phones: "Add a song" shows the search here, in place of the list. -->
           <AddSongPanel
             v-if="searching"
             ref="search" class="queue-search"
@@ -204,7 +226,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
           </template>
           <UpNextList
             v-else
-            :group-id="group.id" :songs="songs" :start="upNextStart" :busy="!!busyId" :error="opError"
+            :group-id="group.id" :songs="songs" :start="upNextStart" :wait-sec="waitSec" :error="opError"
             :owner-uid="group.createdBy || ''"
             @move="move" @remove="remove"
           />
@@ -224,7 +246,8 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
 
 <style scoped>
 .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
-.queue-tools { display: flex; gap: 0.25rem; }
+.queue-tools { display: flex; align-items: center; gap: 0.25rem; }
+.queue-total { font-family: var(--ms-mono); }
 .mix-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1.5rem; }
 .mix-head .title { min-width: 0; overflow-wrap: anywhere; }
 .round-icon { color: var(--bulma-text-weak); text-decoration: none; border-radius: 9999px; width: 2.75rem; height: 2.75rem; padding: 0; }

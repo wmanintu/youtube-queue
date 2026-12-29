@@ -106,11 +106,16 @@ describe('MixView', () => {
     expect(moveSong).toHaveBeenLastCalledWith('eng', 'ccccccccccc', 150)
     await rows[0].find('button.move-down').trigger('click'); await flushPromises()
     expect(moveSong).toHaveBeenLastCalledWith('eng', 'aaaaaaaaaaa', 250)
-    window.confirm = vi.fn(() => false)
-    await rows[1].find('button.remove-song').trigger('click'); await flushPromises()
+    // The first press asks in place; moving on takes it back; the second press removes.
+    const remove = rows[1].find('button.remove-song')
+    await remove.trigger('click')
+    expect(remove.text()).toBe('Remove?')
+    expect(remove.attributes('aria-label')).toContain('Song bbbbbbbbbbb')
+    await remove.trigger('blur')
+    expect(remove.text()).toBe('')
+    await remove.trigger('click'); await flushPromises()
     expect(removeSong).not.toHaveBeenCalled()
-    window.confirm = vi.fn(() => true)
-    await rows[1].find('button.remove-song').trigger('click'); await flushPromises()
+    await remove.trigger('click'); await flushPromises()
     expect(removeSong).toHaveBeenCalledWith('eng', 'bbbbbbbbbbb')
   })
 
@@ -125,6 +130,27 @@ describe('MixView', () => {
     // The first song, waiting in Now playing, was added by someone else too.
     expect(w.find('.first-actions button.move-down').exists()).toBe(true)
     expect(w.find('.first-actions button.remove-song').exists()).toBe(false)
+  })
+
+  it('says how long the queue is and when each song plays; not while repeat is on', async () => {
+    const w = mountMix()
+    const now = { ...group, nowPlaying: { ...group.nowPlaying, startedAt: Date.now() - 80_000 }, speaker: live } // 2 min left
+    h.groupCb(now); h.queueCb([q('aaaaaaaaaaa', 1), { ...q('bbbbbbbbbbb', 2), durationSec: 200 }]); await flushPromises()
+    expect(w.find('.queue-total').text()).toBe('2 songs · 5 min')
+    expect(w.findAll('.song-when').map((x) => x.text())).toEqual(['1:40 · plays in ~2 min', '3:20 · plays in ~4 min'])
+    expect(document.title).toBe('▶ Now Song · Engineering · Music Space')
+    h.groupCb({ ...now, repeat: 'one' }); await flushPromises()
+    expect(w.findAll('.song-when').map((x) => x.text())).toEqual(['1:40', '3:20'])
+  })
+
+  it('the queue buttons do not wait for the server', async () => {
+    useAuthStore().user = { uid: 'u1', displayName: 'Ann' }
+    moveSong.mockReturnValueOnce(new Promise(() => {})) // no answer yet
+    const w = mountMix()
+    h.groupCb({ ...group, speaker: live }); h.queueCb([q('aaaaaaaaaaa', 100), q('bbbbbbbbbbb', 200), q('ccccccccccc', 300)]); await flushPromises()
+    await w.findAll('.song-row')[2].find('button.move-up').trigger('click')
+    await w.findAll('.song-row')[1].find('button.move-up').trigger('click')
+    expect(moveSong).toHaveBeenCalledTimes(2)
   })
 
   it('a failed change shows an error instead of failing silently', async () => {
@@ -237,12 +263,13 @@ describe('MixView layout', () => {
     expect(w.find('.search-toggle').exists()).toBe(false)
   })
 
-  it('phones: the search icon shows the search in place of Up next and History', async () => {
+  it('phones: "Add a song" shows the search in place of Up next and History', async () => {
     setWide(false)
     useAuthStore().user = { uid: 'u1', displayName: 'Ann' }
     const w = mountMix()
     h.groupCb(group); h.queueCb([q('aaaaaaaaaaa', 0)]); await flushPromises()
     expect(w.find('.queue-search').exists()).toBe(false)
+    expect(w.find('.search-toggle').text()).toBe('Add a song')
     // From History: search replaces it, and the clock icon goes dark.
     await w.find('.history-toggle').trigger('click'); await flushPromises()
     expect(w.find('.play-history').exists()).toBe(true)

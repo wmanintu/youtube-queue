@@ -105,6 +105,22 @@ describe('HomeView', () => {
     expect(w.find('.create-error').exists()).toBe(false)
   })
 
+  it('shows placeholders until the list arrives; the dialog takes the cursor and Esc closes it', async () => {
+    useAuthStore().user = { uid: 'u1', displayName: 'Ann' }
+    const w = mount(HomeView, { attachTo: document.body, global: { plugins: [pinia], stubs } })
+    expect(w.find('.skeleton-rows').exists()).toBe(true)
+    h.groupsCb(groups); await flushPromises()
+    expect(w.find('.skeleton-rows').exists()).toBe(false)
+    const btn = w.find('button.new-group')
+    btn.element.focus()
+    await btn.trigger('click'); await flushPromises()
+    expect(document.activeElement.id).toBe('group-name')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await flushPromises()
+    expect(w.find('.modal').classes()).not.toContain('is-active')
+    expect(document.activeElement).toBe(btn.element)
+    w.unmount()
+  })
+
   it('making spaces too fast says to wait a minute', async () => {
     useAuthStore().user = { uid: 'u1', displayName: 'Ann' }
     createGroup.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'rate_limited' }))

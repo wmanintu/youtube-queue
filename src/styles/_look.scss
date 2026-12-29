@@ -59,7 +59,7 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
 .slash-head {
   border-top: 1px solid var(--ms-ink);
   padding-top: 0.85rem;
-  > .title, &.title {
+  > .title, > div > .title, &.title {
     font-family: var(--ms-mono); font-size: 0.9rem; font-weight: 500;
     letter-spacing: 0.04em; line-height: 1.5; text-transform: uppercase;
     &::before { content: '/ '; content: '/ ' / ''; }
@@ -98,11 +98,12 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
   font-family: var(--ms-mono); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase;
   border-radius: 999px; border: 1px solid var(--ms-ink); box-shadow: none;
   background: transparent; color: var(--ms-ink); padding: 0.7em 1.4em;
-  transition: background-color 0.12s, color 0.12s;
+  transition: background-color 0.12s, color 0.12s, transform 0.08s;
   &:hover:not([disabled]) { background: var(--ms-mark); color: var(--ms-on-mark); border-color: var(--ms-ink); }
   &.is-primary, &.is-info { background: var(--ms-brand); color: var(--ms-on-brand); }
   &.is-primary:hover:not([disabled]), &.is-info:hover:not([disabled]) { background: var(--ms-ink); color: var(--ms-paper); }
   &.is-small { font-size: 0.75rem; }
+  &:active:not([disabled]) { transform: scale(0.96); }
   &.is-ghost { border-color: transparent; }
   &.is-loading { color: transparent !important; }
   &.is-loading::after { border-color: transparent transparent var(--ms-ink) var(--ms-ink); }
@@ -149,4 +150,10 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
 // Pictures are square-cornered everywhere, avatars aside.
 .section img:not(.is-rounded, .avatar) { border-radius: 0; }
 
-@media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+// Rows that are links answer a press too.
+.group-card-link:active, .profile-link:active { background: var(--ms-mark); color: var(--ms-on-mark); }
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; &:active:not([disabled]) { transform: none; } }
+  .up-next * , .up-next { transition: none !important; }
+}

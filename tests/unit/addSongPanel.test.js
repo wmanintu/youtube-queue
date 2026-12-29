@@ -112,6 +112,7 @@ describe('AddSongPanel', () => {
     expect(rows[0].text()).toContain(REJECT_COPY.too_long)
     expect(rows[0].find('button.add-button').exists()).toBe(false)
     expect(rows[1].text()).toContain(REJECT_COPY.already_queued)
+    expect(rows[1].find('.reject-reason').classes()).not.toContain('has-text-danger') // done, not an error
     expect(rows[1].find('button.add-button').exists()).toBe(false)
   })
 

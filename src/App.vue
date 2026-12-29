@@ -1,5 +1,6 @@
 <script setup>
 import NavBar from './components/NavBar.vue'
+import OfflineNote from './components/OfflineNote.vue'
 import AppFooter from './components/AppFooter.vue'
 import { useAuthStore } from './stores/auth.js'
 
@@ -8,6 +9,7 @@ useAuthStore().init()
 
 <template>
   <NavBar />
+  <OfflineNote />
   <main class="app-main"><RouterView /></main>
   <AppFooter />
 </template>

@@ -7,6 +7,7 @@ import {
 } from '../lib/youtube.js'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
+import SkeletonRows from './SkeletonRows.vue'
 import SignInPrompt from './SignInPrompt.vue'
 
 const props = defineProps({
@@ -37,6 +38,8 @@ function clearText() {
 defineExpose({ focus })
 
 const queued = computed(() => new Set(props.queuedIds))
+// Not a problem, just already done: shown with a tick instead of as an error.
+const HERE = ['already_queued', 'now_playing']
 const rows = computed(() =>
   results.value.map((v) => ({
     video: v,
@@ -151,9 +154,10 @@ function fmt(sec) {
         </div>
       </form>
       <p v-if="quota" class="help is-warning quota-message">{{ t('quota') }}</p>
-      <p v-if="error" class="help is-danger add-error">{{ error }}</p>
-      <p v-if="notice" class="help is-success add-notice">{{ notice }}</p>
+      <p v-if="error" class="help is-danger add-error" role="alert">{{ error }}</p>
+      <p v-if="notice" class="help is-success add-notice" role="status">{{ notice }}</p>
 
+      <SkeletonRows v-if="loading && !rows.length" class="mt-3" />
       <ul class="mt-3">
         <li v-for="{ video, check } in rows" :key="video.videoId" class="media result-row">
           <figure class="media-left">
@@ -162,7 +166,8 @@ function fmt(sec) {
           <div class="media-content">
             <p class="is-size-6 has-text-weight-semibold result-title">{{ video.title }}</p>
             <p class="is-size-7 has-text-grey">{{ video.channelTitle }} · {{ fmt(video.durationSec) }}</p>
-            <p v-if="!check.ok" class="is-size-7 has-text-danger reject-reason">{{ REJECT_COPY[check.reason] }}</p>
+            <p v-if="!check.ok && HERE.includes(check.reason)" class="is-size-7 reject-reason is-here"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ REJECT_COPY[check.reason] }}</p>
+            <p v-else-if="!check.ok" class="is-size-7 has-text-danger reject-reason">{{ REJECT_COPY[check.reason] }}</p>
           </div>
           <div class="media-right is-flex is-align-items-center result-actions">
             <button
@@ -186,6 +191,7 @@ function fmt(sec) {
 <style scoped>
 .thumb img { object-fit: cover; height: 100%; }
 .result-title { word-break: break-word; }
+.is-here { color: var(--ms-live); font-weight: 500; }
 .result-actions { gap: 0.25rem; }
 .search-box { position: relative; }
 .search-box .add-input { padding-right: 2.25rem; }

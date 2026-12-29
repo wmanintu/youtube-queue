@@ -6,9 +6,11 @@ import AddToSpaceMenu from '../components/AddToSpaceMenu.vue'
 import ProfilePhotoEditor from '../components/ProfilePhotoEditor.vue'
 import { removeFavorite, setFavoritesPublic, watchFavorites, watchProfile } from '../services/favorites.js'
 import { watchGroups } from '../services/groups.js'
+import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
 const auth = useAuthStore()
+usePageTitle(() => (auth.user ? t('me.profile') : t('me.favorites')))
 const favorites = ref([])
 const isPublic = ref(false)
 const error = ref('')

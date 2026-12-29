@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/auth.js'
 import AddToSpaceMenu from '../components/AddToSpaceMenu.vue'
 import { watchFavorites, watchProfile } from '../services/favorites.js'
 import { watchGroups } from '../services/groups.js'
+import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
 const route = useRoute()
@@ -13,6 +14,7 @@ const profile = ref(null)
 const favorites = ref([])
 const status = ref('loading') // loading | ok | private
 const groups = ref([])
+usePageTitle(() => (status.value === 'ok' ? t('user.title', { name: profile.value?.displayName || t('common.someone') }) : ''))
 let unsubs = []
 const unsubGroups = watchGroups((g) => (groups.value = g))
 
