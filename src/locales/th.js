@@ -119,6 +119,7 @@ export default {
   'search.addAria': 'เพิ่ม {title} ในคิว',
   'search.addTitle': 'เพิ่มในคิว',
   'search.noReach': 'เชื่อมต่อ YouTube ไม่ได้ โปรดลองอีกครั้ง',
+  'search.refused': 'YouTube ไม่รับการค้นหาจากเว็บนี้ ({reason}) เจ้าของเว็บต้องตรวจสอบคีย์ YouTube',
   'search.notFound': 'ไม่พบวิดีโอนั้น',
   'search.noResults': 'ไม่พบเพลง',
   'search.added': 'เพิ่ม “{title}” แล้ว',

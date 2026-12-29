@@ -126,6 +126,7 @@ export default {
   'search.addAria': 'Add {title} to the queue',
   'search.addTitle': 'Add to the queue',
   'search.noReach': "Couldn't reach YouTube. Try again.",
+  'search.refused': "YouTube isn't accepting searches from this site ({reason}). Its owner needs to check the YouTube key.",
   'search.notFound': "We couldn't find that video.",
   'search.noResults': 'No songs found.',
   'search.added': 'Added “{title}”',

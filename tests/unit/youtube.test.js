@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY } from '../../src/lib/youtube.js'
+import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage,
+} from '../../src/lib/youtube.js'
 
 const ID = 'dQw4w9WgXcQ'
 
@@ -88,6 +89,21 @@ describe('API calls', () => {
     vi.stubEnv('VITE_YT_API_KEY', 'k')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }))
     await expect(searchVideos('x')).rejects.toBeInstanceOf(QuotaError)
+  })
+
+  it("a refused key rejects with Google's reason, not as a connection problem", async () => {
+    vi.stubEnv('VITE_YT_API_KEY', 'k')
+    const refuse = (status, error) => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status, json: async () => ({ error }) }))
+    refuse(403, { errors: [{ reason: 'forbidden' }], details: [{ '@type': 'x' }, { reason: 'API_KEY_HTTP_REFERRER_BLOCKED' }] })
+    let err = await searchVideos('x').catch((e) => e)
+    expect(err).toBeInstanceOf(YouTubeSetupError)
+    expect(lookupErrorMessage(err)).toContain('API_KEY_HTTP_REFERRER_BLOCKED')
+    refuse(400, { errors: [{ reason: 'badRequest' }], details: [{ reason: 'API_KEY_INVALID' }] })
+    err = await searchVideos('x').catch((e) => e)
+    expect(err.reason).toBe('API_KEY_INVALID')
+    refuse(429, { errors: [{ reason: 'rateLimitExceeded' }] })
+    await expect(searchVideos('x')).rejects.toBeInstanceOf(QuotaError)
+    expect(lookupErrorMessage(new Error('x'))).toBe("Couldn't reach YouTube. Try again.")
   })
 
   it('500 rejects with a generic error', async () => {

@@ -22,6 +22,17 @@ export class QuotaError extends Error {
   }
 }
 
+// YouTube answered, but refuses this site's key (wrong key, website not allowed, API not
+// turned on…). Trying again won't help, so the message gives Google's reason.
+export class YouTubeSetupError extends Error {
+  constructor(reason) {
+    super(`YouTube refused the request: ${reason}`)
+    this.name = 'YouTubeSetupError'
+    this.reason = reason
+  }
+}
+const QUOTA_REASONS = ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded']
+
 export function parseYouTubeId(input) {
   const text = String(input ?? '').trim()
   if (ID_RE.test(text)) return text
@@ -80,9 +91,10 @@ async function call(endpoint, params) {
   if (!res.ok) {
     let body = null
     try { body = await res.json() } catch { /* ignore */ }
-    if (res.status === 403 && body?.error?.errors?.some(e => e.reason === 'quotaExceeded')) {
-      throw new QuotaError()
-    }
+    const reasons = (body?.error?.errors ?? []).map((e) => e.reason)
+    if (res.status === 429 || reasons.some((r) => QUOTA_REASONS.includes(r))) throw new QuotaError()
+    const why = body?.error?.details?.find((d) => d.reason)?.reason
+    if (res.status === 403 || why?.startsWith('API_KEY')) throw new YouTubeSetupError(why ?? reasons[0] ?? res.status)
     throw new Error(`YouTube API error ${res.status}`)
   }
   return res.json()
@@ -102,12 +114,18 @@ export async function searchVideos(q) {
   return getVideos((data.items ?? []).map(i => i.id.videoId))
 }
 
+// Why a search or lookup failed, in the chosen language.
+export function lookupErrorMessage(e) {
+  return e instanceof YouTubeSetupError ? t('search.refused', { reason: e.reason }) : t('search.noReach')
+}
+
 // The message to show when adding an existing song (favorite, history) fails:
 // our own copy for known reasons, a generic line for anything unexpected.
 export function addErrorMessage(e) {
   if (Object.hasOwn(REJECT_COPY, e?.code)) return REJECT_COPY[e.code]
   if (e?.code === 'rate_limited') return t('add.rateLimited')
   if (e instanceof QuotaError) return t('quota')
+  if (e instanceof YouTubeSetupError) return lookupErrorMessage(e)
   console.error(e)
   return t('add.failed')
 }

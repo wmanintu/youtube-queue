@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { addSong } from '../services/queue.js'
 import {
-  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, searchVideos, validateVideo,
+  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, searchVideos, validateVideo,
 } from '../lib/youtube.js'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
@@ -52,6 +52,7 @@ async function run(fetcher, emptyText) {
   loading.value = true
   error.value = ''
   notice.value = ''
+  quota.value = false
   try {
     const found = await fetcher()
     if (mine !== seq) return
@@ -63,7 +64,7 @@ async function run(fetcher, emptyText) {
     if (e instanceof QuotaError) quota.value = true
     else {
       console.error(e)
-      error.value = t('search.noReach')
+      error.value = lookupErrorMessage(e)
     }
   } finally {
     if (mine === seq) loading.value = false
@@ -158,7 +159,7 @@ function fmt(sec) {
       <p v-if="notice" class="help is-success add-notice" role="status">{{ notice }}</p>
 
       <SkeletonRows v-if="loading && !rows.length" class="mt-3" />
-      <ul class="mt-3">
+      <ul v-if="rows.length" class="mt-3 fade-in">
         <li v-for="{ video, check } in rows" :key="video.videoId" class="media result-row">
           <figure class="media-left">
             <p class="image is-64x64 thumb"><img :src="video.thumbnail" alt="" /></p>
