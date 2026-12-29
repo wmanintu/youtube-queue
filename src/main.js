@@ -17,4 +17,6 @@ import { applyTheme } from './lib/theme.js'
 
 applyTheme() // before mounting, so the page never flashes the wrong theme
 
-createApp(App).use(createPinia()).use(router).mount('#app')
+const app = createApp(App).use(createPinia()).use(router)
+// Mounting with the first page known: it replaces the start screen at once, without the page fade.
+router.isReady().finally(() => app.mount('#app'))

@@ -40,6 +40,7 @@ beforeEach(() => {
 
 describe('NavBar', () => {
   it('signed out shows Sign in', () => {
+    useAuthStore().ready = true
     const w = mount(NavBar, { global: { plugins: [pinia], stubs } })
     expect(w.text()).toContain('Sign in')
     // No app name, breadcrumb or room dropdown: just Home.
@@ -174,5 +175,11 @@ describe('SignInPrompt', () => {
     await w.vm.$nextTick()
     expect(w.find('.account-menu').classes()).not.toContain('is-active')
     w.unmount()
+  })
+
+  it('says neither "Sign in" nor who you are until it knows', async () => {
+    const w = mount(NavBar, { global: { plugins: [pinia], stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
+    expect(w.find('.avatar-wait').exists()).toBe(true)
+    expect(w.text()).not.toContain('Sign in')
   })
 })

@@ -6,12 +6,14 @@ import AddToSpaceMenu from '../components/AddToSpaceMenu.vue'
 import { watchFavorites, watchProfile } from '../services/favorites.js'
 import { watchGroups } from '../services/groups.js'
 import { usePageTitle } from '../lib/pageTitle.js'
+import SkeletonRows from '../components/SkeletonRows.vue'
 import { t } from '../lib/i18n.js'
 
 const route = useRoute()
 const auth = useAuthStore()
 const profile = ref(null)
 const favorites = ref([])
+const favLoaded = ref(false)
 const status = ref('loading') // loading | ok | private
 const groups = ref([])
 usePageTitle(() => (status.value === 'ok' ? t('user.title', { name: profile.value?.displayName || t('common.someone') }) : ''))
@@ -29,13 +31,17 @@ watch(
     status.value = 'loading'
     profile.value = null
     favorites.value = []
+    favLoaded.value = false
     const priv = () => { status.value = 'private' }
     unsubs.push(watchProfile(uid, (p) => {
       if (!p) return priv()
       profile.value = p
       status.value = 'ok'
     }, priv))
-    unsubs.push(watchFavorites(uid, (l) => (favorites.value = l), priv))
+    unsubs.push(watchFavorites(uid, (l) => {
+      favorites.value = l
+      favLoaded.value = true
+    }, priv))
   },
   { immediate: true },
 )
@@ -48,12 +54,13 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="section">
-    <p v-if="status === 'loading'" class="has-text-grey">{{ t('common.loading') }}</p>
-    <div v-else-if="status === 'private'" class="notification is-light private-note">{{ t('user.private') }}</div>
+    <SkeletonRows v-if="status === 'loading'" reload />
+    <div v-else-if="status === 'private'" class="notification is-light private-note fade-in">{{ t('user.private') }}</div>
     <template v-else>
-      <h1 class="title">{{ t('user.title', { name: profile?.displayName || t('common.someone') }) }}</h1>
-      <p v-if="!favorites.length" class="has-text-grey">{{ t('user.empty') }}</p>
-      <ul>
+      <h1 class="title fade-in">{{ t('user.title', { name: profile?.displayName || t('common.someone') }) }}</h1>
+      <SkeletonRows v-if="!favLoaded" />
+      <p v-else-if="!favorites.length" class="has-text-grey fade-in">{{ t('user.empty') }}</p>
+      <ul v-if="favorites.length" class="fade-in">
         <li v-for="f in favorites" :key="f.videoId" class="media fav-row">
           <figure v-if="f.thumbnail" class="media-left"><p class="image is-64x64"><img :src="f.thumbnail" alt="" /></p></figure>
           <div class="media-content">

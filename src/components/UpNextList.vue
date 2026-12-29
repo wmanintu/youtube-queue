@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import SongRow from './SongRow.vue'
+import SkeletonRows from './SkeletonRows.vue'
 import { startsIn } from '../lib/queue.js'
 import { t } from '../lib/i18n.js'
 
@@ -11,6 +12,7 @@ const props = defineProps({
   groupId: { type: String, required: true },
   songs: { type: Array, required: true }, // the full queue, in order
   start: { type: Number, default: 0 },
+  loading: { type: Boolean, default: false }, // the queue isn't known yet
   // Seconds until the first song listed starts; null = not known (repeat is on).
   waitSec: { type: Number, default: null },
   error: { type: String, default: '' },
@@ -24,7 +26,8 @@ const starts = computed(() => (props.waitSec == null ? [] : startsIn(listed.valu
 <template>
   <div class="up-next-list">
     <p v-if="error" class="help is-danger mb-2 queue-error" role="alert">{{ error }}</p>
-    <p v-if="songs.length <= start" class="has-text-grey queue-empty">
+    <SkeletonRows v-if="loading" />
+    <p v-else-if="songs.length <= start" class="has-text-grey queue-empty fade-in">
       {{ songs.length ? t('queue.nothingAfter') : t('queue.empty') }}
     </p>
     <TransitionGroup name="reorder" tag="ul" class="up-next">
@@ -48,7 +51,7 @@ const starts = computed(() => (props.waitSec == null ? [] : startsIn(listed.valu
 
 <style scoped>
 .up-next { position: relative; }
-.reorder-move, .reorder-enter-active, .reorder-leave-active { transition: all 0.35s ease; }
+.reorder-move, .reorder-enter-active, .reorder-leave-active { transition: transform 0.3s var(--ms-ease), opacity var(--ms-t-base) linear; }
 .reorder-enter-from, .reorder-leave-to { opacity: 0; transform: translateY(8px); }
 .reorder-leave-active { position: absolute; width: 100%; }
 </style>

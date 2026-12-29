@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { watchHistory } from '../services/queue.js'
 import { historyState, playedTimeLabel } from '../lib/queue.js'
+import SkeletonRows from './SkeletonRows.vue'
 import QueueAgainButton from './QueueAgainButton.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
@@ -27,8 +28,9 @@ onBeforeUnmount(() => unsub?.())
 
 <template>
   <div class="play-history" :class="{ 'is-compact': compact }">
-    <p v-if="loaded && !history.length" class="has-text-grey history-empty">{{ t('history.empty') }}</p>
-    <ul v-else>
+    <SkeletonRows v-if="!loaded" />
+    <p v-else-if="!history.length" class="has-text-grey history-empty fade-in">{{ t('history.empty') }}</p>
+    <ul v-else class="fade-in">
       <li v-for="h in history" :key="h.id" class="history-row flat-row">
         <img class="history-thumb" :src="h.thumbnail" alt="" loading="lazy" />
         <div class="history-text">

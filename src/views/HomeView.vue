@@ -97,7 +97,7 @@ async function submit() {
     </div>
 
     <SkeletonRows v-if="!loaded" reload class="home-list" />
-    <ul v-if="groups.length" class="group-list home-list">
+    <ul v-if="groups.length" class="group-list home-list fade-in">
       <GroupCard v-for="g in groups" :key="g.id" :group="g" />
     </ul>
     <p v-if="loaded && !groups.length" class="has-text-grey">{{ t('home.empty') }}</p>

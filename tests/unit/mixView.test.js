@@ -165,6 +165,16 @@ describe('MixView', () => {
     expect(moveSong).toHaveBeenCalledTimes(2)
   })
 
+  it('does not call the queue empty before it is known', async () => {
+    const w = mountMix()
+    h.groupCb({ ...group, speaker: live }); await flushPromises()
+    expect(w.find('.up-next-list .skeleton-rows').exists()).toBe(true)
+    expect(w.find('.queue-empty').exists()).toBe(false)
+    h.queueCb([]); await flushPromises()
+    expect(w.find('.up-next-list .skeleton-rows').exists()).toBe(false)
+    expect(w.find('.queue-empty').exists()).toBe(true)
+  })
+
   it('a failed change shows an error instead of failing silently', async () => {
     useAuthStore().user = { uid: 'u1', displayName: 'Ann' }
     moveSong.mockRejectedValueOnce(new Error('offline'))

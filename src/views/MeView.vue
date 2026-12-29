@@ -7,11 +7,13 @@ import ProfilePhotoEditor from '../components/ProfilePhotoEditor.vue'
 import { removeFavorite, setFavoritesPublic, watchFavorites, watchProfile } from '../services/favorites.js'
 import { watchGroups } from '../services/groups.js'
 import { usePageTitle } from '../lib/pageTitle.js'
+import SkeletonRows from '../components/SkeletonRows.vue'
 import { t } from '../lib/i18n.js'
 
 const auth = useAuthStore()
 usePageTitle(() => (auth.user ? t('me.profile') : t('me.favorites')))
 const favorites = ref([])
+const favLoaded = ref(false)
 const isPublic = ref(false)
 const error = ref('')
 const copied = ref(false)
@@ -32,9 +34,16 @@ watch(
   (uid) => {
     stop()
     favorites.value = []
+    favLoaded.value = false
     isPublic.value = false
     if (!uid) return
-    unsubs.push(watchFavorites(uid, (l) => (favorites.value = l), () => (error.value = t('me.errLoad'))))
+    unsubs.push(watchFavorites(uid, (l) => {
+      favorites.value = l
+      favLoaded.value = true
+    }, () => {
+      error.value = t('me.errLoad')
+      favLoaded.value = true
+    }))
     unsubs.push(watchProfile(uid, (p) => (isPublic.value = p?.favoritesPublic === true), () => {}))
   },
   { immediate: true },
@@ -78,7 +87,8 @@ async function copy() {
 <template>
   <section class="section">
     <h1 class="title">{{ auth.user ? t('me.profile') : t('me.favorites') }}</h1>
-    <div v-if="!auth.user"><SignInPrompt action="save" /></div>
+    <SkeletonRows v-if="!auth.user && !auth.ready" />
+    <div v-else-if="!auth.user" class="fade-in"><SignInPrompt action="save" /></div>
     <template v-else>
       <ProfilePhotoEditor />
       <h2 class="title is-4 mt-6 slash-head">{{ t('me.favorites') }}</h2>
@@ -95,8 +105,9 @@ async function copy() {
           <button class="button is-info copy-link" type="button" @click="copy">{{ copied ? t('common.copied') : t('common.copy') }}</button>
         </div>
       </div>
-      <p v-if="!favorites.length" class="has-text-grey">{{ t('me.emptyBefore') }} <i class="bi bi-star" role="img" :aria-label="t('me.emptyStar')"></i> {{ t('me.emptyAfter') }}</p>
-      <ul class="fav-list">
+      <SkeletonRows v-if="!favLoaded" />
+      <p v-else-if="!favorites.length" class="has-text-grey fade-in">{{ t('me.emptyBefore') }} <i class="bi bi-star" role="img" :aria-label="t('me.emptyStar')"></i> {{ t('me.emptyAfter') }}</p>
+      <ul v-if="favorites.length" class="fav-list fade-in">
         <li v-for="f in favorites" :key="f.videoId" class="media fav-row">
           <figure v-if="f.thumbnail" class="media-left"><p class="image is-64x64"><img :src="f.thumbnail" alt="" /></p></figure>
           <div class="media-content">

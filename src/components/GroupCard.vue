@@ -9,7 +9,7 @@ import { t } from '../lib/i18n.js'
 
 const props = defineProps({ group: { type: Object, required: true } })
 
-const count = ref(0)
+const count = ref(null) // null = not known yet
 const now = ref(Date.now())
 // Only show a song as playing while a screen is actually playing the mix.
 const playing = computed(() => visibleNowPlaying(props.group, now.value))
@@ -35,7 +35,7 @@ onBeforeUnmount(() => {
         <span v-if="playing" class="is-size-7 group-song">{{ playing.title }}</span>
         <span v-else class="is-size-7 has-text-grey">{{ t('group.quiet') }}</span>
       </span>
-      <span class="is-size-7 has-text-grey group-count">{{ t('group.queued', { n: count }) }}</span>
+      <span class="is-size-7 has-text-grey group-count">{{ count == null ? '' : t('group.queued', { n: count }) }}</span>
     </RouterLink>
     <ShareSpace class="card-share" :group="group" compact />
   </li>

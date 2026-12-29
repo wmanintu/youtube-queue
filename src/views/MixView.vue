@@ -16,7 +16,7 @@ import RepeatButton from '../components/RepeatButton.vue'
 import SkipButton from '../components/SkipButton.vue'
 import { useMixDriver } from '../composables/useMixDriver.js'
 import RemoveSongButton from '../components/RemoveSongButton.vue'
-import SkeletonRows from '../components/SkeletonRows.vue'
+import RoomSkeleton from '../components/RoomSkeleton.vue'
 import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
@@ -26,6 +26,7 @@ const auth = useAuthStore()
 const group = ref(null)
 const loaded = ref(false)
 const songs = ref([])
+const songsLoaded = ref(false)
 const showSearch = ref(false) // phones: the search box opens from an icon
 const offsetMs = ref(0)
 const opError = ref('') // why the last move or remove failed
@@ -46,11 +47,13 @@ function stopGroupData() {
   unsubQueue = null
   watchedGroupId = null
   songs.value = []
+  songsLoaded.value = false
 }
 
 watch(
   () => route.params.slug,
   (slug) => {
+    if (!slug) return // leaving for another page
     if (unsubGroup) unsubGroup()
     stopGroupData()
     showSearch.value = false
@@ -64,7 +67,10 @@ watch(
       if (g.id === watchedGroupId) return
       stopGroupData()
       watchedGroupId = g.id
-      unsubQueue = watchQueue(g.id, (s) => (songs.value = s))
+      unsubQueue = watchQueue(g.id, (s) => {
+        songs.value = s
+        songsLoaded.value = true
+      })
     })
   },
   { immediate: true },
@@ -179,18 +185,18 @@ watch(() => auth.isSignedIn, (on) => {
 
 <template>
   <section class="section mix-view">
-    <SkeletonRows v-if="!loaded" :key="route.params.slug" reload />
-    <div v-else-if="!group" class="mix-missing">
+    <RoomSkeleton v-if="!loaded" :key="route.params.slug" />
+    <div v-else-if="!group" class="mix-missing fade-in">
       <h1 class="title">{{ t('mix.notFound') }}</h1>
       <p>{{ t('mix.notFoundText', { slug: route.params.slug }) }}</p>
       <RouterLink class="button is-primary mt-5" to="/">{{ t('notFound.home') }}</RouterLink>
     </div>
     <template v-else>
-      <div class="mix-head">
+      <div :key="`head-${group.id}`" class="mix-head fade-in">
         <h1 class="title mb-0">{{ group.name }}</h1>
         <ShareSpace :group="group" />
       </div>
-      <div class="columns mix-columns">
+      <div :key="group.id" class="columns mix-columns fade-in">
         <div class="column mix-main">
           <MixPlayer
             :now-playing="shownNowPlaying"
@@ -231,16 +237,16 @@ watch(() => auth.isSignedIn, (on) => {
           <!-- Phones: "Add a song" shows the search here, in place of the list. -->
           <AddSongPanel
             v-if="searching"
-            ref="search" class="queue-search"
+            ref="search" class="queue-search fade-in"
             :group-id="group.id" :queued-ids="queuedIds" :now-playing-id="nowPlayingId"
           />
 
           <template v-else-if="showHistory">
             <p class="is-size-7 has-text-grey mb-2">{{ t('mix.historyNote') }}</p>
-            <PlayHistory :group="group" :queued-ids="queuedSet" />
+            <PlayHistory class="fade-in" :group="group" :queued-ids="queuedSet" />
           </template>
           <UpNextList
-            v-else
+            v-else class="fade-in" :loading="!songsLoaded"
             :group-id="group.id" :songs="songs" :start="upNextStart" :wait-sec="waitSec" :error="opError"
             :owner-uid="group.createdBy || ''"
             @move="move" @remove="remove"

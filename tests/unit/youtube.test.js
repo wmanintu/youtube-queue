@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage,
+import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage, quotaMessage,
 } from '../../src/lib/youtube.js'
 
 const ID = 'dQw4w9WgXcQ'
@@ -89,6 +89,23 @@ describe('API calls', () => {
     vi.stubEnv('VITE_YT_API_KEY', 'k')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }))
     await expect(searchVideos('x')).rejects.toBeInstanceOf(QuotaError)
+  })
+
+  it('says when even links cannot be looked up today, and asks for the same words only once', async () => {
+    vi.stubEnv('VITE_YT_API_KEY', 'k')
+    const found = { ok: true, json: async () => ({ items: [{ id: { videoId: 'a' } }] }) }
+    const spent = { ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }
+    let videos = spent
+    const fetch = vi.fn(async (u) => (u.includes('/search?') ? found : videos))
+    vi.stubGlobal('fetch', fetch)
+    const err = await searchVideos('Kanye').catch((e) => e)
+    expect(err).toBeInstanceOf(QuotaError)
+    expect(quotaMessage(err)).toContain('used up')
+    videos = { ok: true, json: async () => ({ items: [{ id: 'a', snippet: {}, contentDetails: {}, status: {} }] }) }
+    expect(await searchVideos('Kanye')).toHaveLength(1) // a failed search isn't remembered
+    const calls = fetch.mock.calls.length
+    expect(await searchVideos(' kanye ')).toHaveLength(1)
+    expect(fetch.mock.calls.length).toBe(calls)
   })
 
   it("a refused key rejects with Google's reason, not as a connection problem", async () => {

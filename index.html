@@ -16,9 +16,40 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://www.youtube.com" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./node_modules/@fontsource/audiowide/files/audiowide-latin-400-normal.woff2" />
+    <!-- Shown until the app is ready: the top bar and, on the home page, the big name.
+         Sizes and colours match NavBar, HomeView and _palette.scss; the theme rule matches lib/theme.js. -->
+    <script>
+      (function () {
+        var d = document.documentElement, theme = null
+        try { theme = localStorage.getItem('officeMix.theme') } catch (e) { /* private mode */ }
+        if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        d.dataset.theme = theme
+        d.style.colorScheme = theme
+        if (location.pathname === '/') d.classList.add('boot-home')
+      })()
+    </script>
+    <style>
+      @font-face {
+        font-family: 'Audiowide'; font-weight: 400; font-display: swap;
+        src: url('./node_modules/@fontsource/audiowide/files/audiowide-latin-400-normal.woff2') format('woff2');
+      }
+      html { background: #fff; }
+      html[data-theme='dark'] { background: #0f0304; }
+      body { margin: 0; }
+      .boot { --gutter: clamp(1rem, 4.4vw, 4rem); min-height: 100vh; color: #0f0304; }
+      .boot-bar { height: 4.5rem; display: flex; align-items: center; background: #f83c75; padding-inline: max(var(--gutter), calc((100vw - 1440px) / 2 + var(--gutter))); }
+      .boot-bar svg { width: 2.4rem; height: 1.8rem; fill: currentColor; }
+      .boot-name { display: none; background: #f83c75; padding: 0 var(--gutter) clamp(1.5rem, 4vw, 3.5rem); }
+      .boot-home .boot-name { display: block; }
+      .boot-name p { max-width: calc(1440px - 2 * var(--gutter)); margin: 0 auto; overflow: hidden; font: 400 min(11.55vw, 166px)/1 'Audiowide', sans-serif; text-transform: uppercase; white-space: nowrap; }
+      @media screen and (max-width: 640px) { .boot-name p { font-size: 22.5vw; } .boot-name span { display: block; } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="boot" aria-hidden="true"><div class="boot-bar"><svg viewBox="0 0 8 6"><path d="M0 3h2v3H0zM2 1h2v5H2zM4 2h2v4H4zM6 0h2v6H6z" /></svg></div><div class="boot-name"><p><span>Music</span> <span>Space</span></p></div></div></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

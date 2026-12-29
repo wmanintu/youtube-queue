@@ -5,6 +5,7 @@ import { countFavorites, watchPublicProfiles } from '../services/favorites.js'
 import { profilePhoto } from '../lib/avatar.js'
 import { watchGroups } from '../services/groups.js'
 import GroupHistoryCard from '../components/GroupHistoryCard.vue'
+import SkeletonRows from '../components/SkeletonRows.vue'
 import MusicCharts from '../components/MusicCharts.vue'
 import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
@@ -45,16 +46,18 @@ onBeforeUnmount(unsubGroups)
 
     <h2 class="title is-4 mt-6 slash-head">{{ t('discover.spacesTitle') }}</h2>
     <p class="subtitle is-6 has-text-grey">{{ t('discover.spacesNote') }}</p>
-    <p v-if="groupsLoaded && !groups.length" class="has-text-grey groups-empty">{{ t('discover.spacesEmpty') }}</p>
-    <div class="columns is-multiline">
+    <SkeletonRows v-if="!groupsLoaded" />
+    <p v-else-if="!groups.length" class="has-text-grey groups-empty fade-in">{{ t('discover.spacesEmpty') }}</p>
+    <div class="columns is-multiline fade-in">
       <GroupHistoryCard v-for="g in groups" :key="g.id" :group="g" />
     </div>
 
     <h2 class="title is-4 mt-6 slash-head">{{ t('discover.sharedTitle') }}</h2>
     <p class="subtitle is-6 has-text-grey">{{ t('discover.sharedNote') }}</p>
     <p v-if="error" class="notification is-danger is-light">{{ error }}</p>
-    <p v-else-if="loaded && !profiles.length" class="has-text-grey">{{ t('discover.sharedEmpty') }}</p>
-    <div class="columns is-multiline">
+    <SkeletonRows v-else-if="!loaded" />
+    <p v-else-if="!profiles.length" class="has-text-grey fade-in">{{ t('discover.sharedEmpty') }}</p>
+    <div class="columns is-multiline fade-in">
       <div v-for="p in profiles" :key="p.uid" class="column is-12-mobile is-6-tablet is-4-desktop profile-card">
         <RouterLink :to="`/u/${p.uid}`" class="media profile-link">
           <figure class="media-left">

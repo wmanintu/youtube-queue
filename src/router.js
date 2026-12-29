@@ -19,9 +19,16 @@ export const routes = [
   { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
 ]
 
+const PAGE_LEAVE_MS = 130
+
 export default createRouter({
   history: createWebHistory(),
   routes,
   // A new page starts at its top; Back returns to where you were.
-  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
+  // It waits for the old page to fade out (--ms-t-fast), or that page would jump first.
+  scrollBehavior: async (to, from, saved) => {
+    if (!saved && to.path === from.path) return undefined
+    if (from.matched.length) await new Promise((done) => setTimeout(done, PAGE_LEAVE_MS))
+    return saved ?? { top: 0 }
+  },
 })

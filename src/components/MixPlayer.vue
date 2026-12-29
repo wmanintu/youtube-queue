@@ -193,10 +193,12 @@ onBeforeUnmount(() => {
   <div class="mix-player mb-4">
     <div class="player-frame" :class="{ 'is-idle': idle }">
       <div ref="host"></div>
+      <Transition name="fade">
       <div v-if="idle" class="player-idle">
         <p class="idle-note"><i class="bi bi-music-note-beamed idle-icon" aria-hidden="true"></i><br />{{ t('player.idle1') }}<br />{{ t('player.idle2') }}</p>
       </div>
-      <button v-else-if="blocked" class="button is-primary is-medium sound-on" type="button" @click="soundOn">
+      </Transition>
+      <button v-if="!idle && blocked" class="button is-primary is-medium sound-on" type="button" @click="soundOn">
         <span class="icon" aria-hidden="true"><i class="bi bi-volume-up-fill"></i></span><span>{{ t('player.tapSound') }}</span>
       </button>
     </div>

@@ -47,7 +47,8 @@ function fmt(sec) {
     <p class="heading mb-2 np-heading">
       <PlayingBars v-if="nowPlaying && !pending" class="mr-2" :label="t('np.playingNow')" />{{ t('np.heading') }}
     </p>
-    <div v-if="nowPlaying" class="media">
+    <Transition name="fade" mode="out-in">
+    <div v-if="nowPlaying" :key="nowPlaying.videoId" class="media">
       <figure class="media-left">
         <p class="image np-thumb"><img :src="nowPlaying.thumbnail" alt="" /></p>
       </figure>
@@ -69,6 +70,7 @@ function fmt(sec) {
       </div>
     </div>
     <p v-else class="has-text-grey np-empty">{{ t('np.empty') }}</p>
+    </Transition>
     <slot />
   </div>
 </template>

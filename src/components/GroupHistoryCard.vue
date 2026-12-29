@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { watchHistory, watchQueue } from '../services/queue.js'
 import { historyState, playedTimeLabel, visibleNowPlaying } from '../lib/queue.js'
+import SkeletonRows from './SkeletonRows.vue'
 import QueueAgainButton from './QueueAgainButton.vue'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
@@ -46,8 +47,9 @@ const recent = computed(() => history.value.slice(0, SHOWN))
       </p>
 
       <p class="heading mb-1">{{ t('card.recent') }}</p>
-      <p v-if="loaded && !recent.length" class="has-text-grey is-size-7 card-empty">{{ t('card.empty') }}</p>
-      <ul>
+      <SkeletonRows v-if="!loaded" />
+      <p v-else-if="!recent.length" class="has-text-grey is-size-7 card-empty fade-in">{{ t('card.empty') }}</p>
+      <ul v-if="recent.length" class="fade-in">
         <li v-for="h in recent" :key="h.id" class="media card-history-row">
           <figure class="media-left">
             <p class="image card-thumb"><img :src="h.thumbnail" alt="" loading="lazy" /></p>

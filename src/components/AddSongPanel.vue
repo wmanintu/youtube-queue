@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { addSong } from '../services/queue.js'
 import {
-  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, searchVideos, validateVideo,
+  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, quotaMessage, searchVideos, validateVideo,
 } from '../lib/youtube.js'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
@@ -22,7 +22,7 @@ const text = ref('')
 const results = ref([])
 const loading = ref(false)
 const error = ref('')
-const quota = ref(false)
+const quota = ref('')
 const notice = ref('')
 const adding = ref(null) // videoId being added
 let seq = 0 // drops responses that arrive after a newer lookup started
@@ -52,7 +52,7 @@ async function run(fetcher, emptyText) {
   loading.value = true
   error.value = ''
   notice.value = ''
-  quota.value = false
+  quota.value = ''
   try {
     const found = await fetcher()
     if (mine !== seq) return
@@ -61,7 +61,7 @@ async function run(fetcher, emptyText) {
   } catch (e) {
     if (mine !== seq) return
     results.value = []
-    if (e instanceof QuotaError) quota.value = true
+    if (e instanceof QuotaError) quota.value = quotaMessage(e)
     else {
       console.error(e)
       error.value = lookupErrorMessage(e)
@@ -154,7 +154,7 @@ function fmt(sec) {
           </div>
         </div>
       </form>
-      <p v-if="quota" class="help is-warning quota-message">{{ t('quota') }}</p>
+      <p v-if="quota" class="notification mt-3 mb-0 quota-message" role="alert">{{ quota }}</p>
       <p v-if="error" class="help is-danger add-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="help is-success add-notice" role="status">{{ notice }}</p>
 

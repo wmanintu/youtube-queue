@@ -122,6 +122,7 @@ describe('UserFavoritesView', () => {
 
 describe('MeView', () => {
   it('signed out shows the sign-in prompt', () => {
+    useAuthStore().ready = true
     const w = mountIt(MeView)
     expect(w.text()).toContain('Sign in to save')
   })

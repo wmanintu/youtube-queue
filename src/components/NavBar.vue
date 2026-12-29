@@ -101,7 +101,7 @@ async function signOutAndClose() {
         </div>
         <div class="navbar-item">
           <template v-if="auth.isSignedIn">
-            <div ref="menuEl" class="dropdown is-right account-menu" :class="{ 'is-active': menuOpen }">
+            <div ref="menuEl" class="fade-in dropdown is-right account-menu" :class="{ 'is-active': menuOpen }">
               <div class="dropdown-trigger">
                 <button
                   class="button is-ghost avatar-button"
@@ -126,7 +126,8 @@ async function signOutAndClose() {
               </div>
             </div>
           </template>
-          <button v-else class="button is-primary" type="button" @click="auth.signIn()">{{ t('nav.signIn') }}</button>
+          <span v-else-if="!auth.ready" class="avatar avatar-wait" aria-hidden="true"></span>
+          <button v-else class="button is-primary fade-in" type="button" @click="auth.signIn()">{{ t('nav.signIn') }}</button>
         </div>
       </div>
     </div>
@@ -157,6 +158,7 @@ async function signOutAndClose() {
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--ms-on-brand); color: var(--ms-brand); font-weight: 500;
 }
+.avatar-wait { display: block; background: var(--ms-on-brand); opacity: 0.15; } /* signed in or not? not known yet */
 .account-menu .dropdown-menu { min-width: 11rem; }
 .mark { width: 2.4rem; height: 1.8rem; fill: currentColor; margin-right: 1rem; flex: none; }
 .lang-touch { margin-inline-start: auto; padding: 0; }

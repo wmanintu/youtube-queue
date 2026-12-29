@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth.js'
 import { watchGroups } from '../services/groups.js'
 import { CHART_REGIONS, GENRES, QuotaError, defaultRegion, genreLabel, genreMusic, regionName, topMusic, trendingMusic } from '../lib/youtube.js'
 import { t } from '../lib/i18n.js'
+import SkeletonRows from './SkeletonRows.vue'
 import ChartSongs from './ChartSongs.vue'
 
 
@@ -100,10 +101,10 @@ onBeforeUnmount(() => unsubGroups?.())
           {{ t(l.title) }}
         </h3>
         <p class="is-size-7 has-text-grey mb-2">{{ t(l.note) }}</p>
-        <p v-if="l.state === 'loading'" class="has-text-grey is-size-7">{{ t('common.loading') }}</p>
+        <SkeletonRows v-if="l.state === 'loading'" :rows="10" />
         <p v-else-if="l.state === 'error'" class="has-text-grey is-size-7 chart-error">{{ t(l.error) }}</p>
         <p v-else-if="!l.items.length" class="has-text-grey is-size-7">{{ t('charts.emptyCountry') }}</p>
-        <ChartSongs v-else :items="l.items" :groups="groups" />
+        <ChartSongs v-else class="fade-in" :items="l.items" :groups="groups" />
       </div>
     </div>
     <div class="genres mt-4">
@@ -121,10 +122,10 @@ onBeforeUnmount(() => unsubGroups?.())
       </div>
       <div v-if="genre" class="genre-results">
         <h4 class="title is-6 mb-2">{{ genreName }}</h4>
-        <p v-if="genreList.state === 'loading'" class="has-text-grey is-size-7">{{ t('common.loading') }}</p>
+        <SkeletonRows v-if="genreList.state === 'loading'" :rows="10" />
         <p v-else-if="genreList.state === 'error'" class="has-text-grey is-size-7 genre-error">{{ t(genreList.error) }}</p>
         <p v-else-if="!genreList.items.length" class="has-text-grey is-size-7">{{ t('genres.empty') }}</p>
-        <ChartSongs v-else class="columns-2" :items="genreList.items" :groups="groups" />
+        <ChartSongs v-else class="columns-2 fade-in" :items="genreList.items" :groups="groups" />
       </div>
     </div>
   </div>

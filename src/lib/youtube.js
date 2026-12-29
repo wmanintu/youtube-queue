@@ -15,10 +15,13 @@ export const REJECT_COPY = Object.freeze({
   get now_playing() { return t('reject.now_playing') },
 })
 
+// The day's allowance is used up. Searching and looking songs up are counted apart:
+// `lookups` = even a pasted link can't be looked up, so nothing can be added until tomorrow.
 export class QuotaError extends Error {
-  constructor() {
+  constructor({ lookups = false } = {}) {
     super(QUOTA_COPY)
     this.name = 'QuotaError'
+    this.lookups = lookups
   }
 }
 
@@ -92,7 +95,7 @@ async function call(endpoint, params) {
     let body = null
     try { body = await res.json() } catch { /* ignore */ }
     const reasons = (body?.error?.errors ?? []).map((e) => e.reason)
-    if (res.status === 429 || reasons.some((r) => QUOTA_REASONS.includes(r))) throw new QuotaError()
+    if (res.status === 429 || reasons.some((r) => QUOTA_REASONS.includes(r))) throw new QuotaError({ lookups: endpoint === 'videos' })
     const why = body?.error?.details?.find((d) => d.reason)?.reason
     if (res.status === 403 || why?.startsWith('API_KEY')) throw new YouTubeSetupError(why ?? reasons[0] ?? res.status)
     throw new Error(`YouTube API error ${res.status}`)
@@ -107,12 +110,22 @@ export async function getVideos(ids) {
   return ids.filter(id => byId.has(id)).map(id => byId.get(id))
 }
 
+// Searching the same words again during a visit costs nothing.
+const searched = new Map()
 export async function searchVideos(q) {
+  const words = q.trim().toLowerCase()
+  if (!searched.has(words)) searched.set(words, await searchYouTube(q))
+  return searched.get(words)
+}
+
+async function searchYouTube(q) {
   const data = await call('search', {
     part: 'snippet', q, type: 'video', videoEmbeddable: 'true', maxResults: '10',
   })
   return getVideos((data.items ?? []).map(i => i.id.videoId))
 }
+
+export const quotaMessage = (e) => t(e.lookups ? 'quota.lookups' : 'quota')
 
 // Why a search or lookup failed, in the chosen language.
 export function lookupErrorMessage(e) {
@@ -124,7 +137,7 @@ export function lookupErrorMessage(e) {
 export function addErrorMessage(e) {
   if (Object.hasOwn(REJECT_COPY, e?.code)) return REJECT_COPY[e.code]
   if (e?.code === 'rate_limited') return t('add.rateLimited')
-  if (e instanceof QuotaError) return t('quota')
+  if (e instanceof QuotaError) return quotaMessage(e)
   if (e instanceof YouTubeSetupError) return lookupErrorMessage(e)
   console.error(e)
   return t('add.failed')
@@ -152,12 +165,14 @@ function withViews(item) {
   return v
 }
 
+const loadingNow = new Map() // two lists asking for the same chart at once share one request
 async function cached(key, load, now = Date.now(), ttl = CHART_TTL_MS) {
   try {
     const hit = JSON.parse(localStorage.getItem(key) || 'null')
     if (hit && now - hit.at < ttl && Array.isArray(hit.items)) return hit.items
   } catch { /* ignore a bad cache entry */ }
-  const items = await load()
+  if (!loadingNow.has(key)) loadingNow.set(key, load().finally(() => loadingNow.delete(key)))
+  const items = await loadingNow.get(key)
   try { localStorage.setItem(key, JSON.stringify({ at: now, items })) } catch { /* storage full or off */ }
   return items
 }
