@@ -49,8 +49,8 @@ onBeforeUnmount(() => {
 .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; flex: none; }
 .thumb-empty { display: inline-flex; align-items: center; justify-content: center; background: var(--bulma-scheme-main-ter); color: var(--bulma-text-weak); }
 .group-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.group-name { font-weight: 500; font-size: 1.35rem; letter-spacing: -0.02em; display: inline-flex; align-items: center; align-self: flex-start; max-width: 100%; }
+.group-name { font-size: 1.2rem; display: inline-flex; align-items: center; align-self: flex-start; max-width: 100%; }
 .group-song { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-count { flex: none; }
-@media screen and (max-width: 480px) { .thumb { width: 64px; } .group-name { font-size: 1.1rem; } }
+@media screen and (max-width: 480px) { .thumb { width: 64px; } .group-name { font-size: 1rem; } }
 </style>

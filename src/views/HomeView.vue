@@ -65,7 +65,7 @@ async function submit() {
 </script>
 
 <template>
-  <!-- The colour band goes on from the top bar; the name in pixels is decoration (h1 is below). -->
+  <!-- The colour band goes on from the top bar; the big name is decoration (h1 is below). -->
   <div class="hero-band" aria-hidden="true"><p class="wordmark"><span>Music</span> <span>Space</span></p></div>
   <section class="section">
     <!-- Title and New button side by side; on a narrow phone the button moves under the title. -->
@@ -113,12 +113,12 @@ async function submit() {
 .hero-band { background: var(--ms-brand); color: var(--ms-on-brand); padding: 0 var(--ms-gutter) clamp(1.5rem, 4vw, 3.5rem); }
 .wordmark {
   max-width: calc(1440px - 2 * var(--ms-gutter)); margin-inline: auto; overflow: hidden;
-  font-family: var(--ms-pixel); text-transform: uppercase; white-space: nowrap; line-height: 0.8;
-  font-size: min(13.3vw, 191px); letter-spacing: -0.06em; text-indent: -0.11em; user-select: none;
+  font-family: var(--ms-display); text-transform: uppercase; white-space: nowrap; line-height: 1;
+  font-size: min(11.55vw, 166px); user-select: none;
 }
 .home-list { border-top: 1px solid var(--ms-ink); }
 @media screen and (max-width: 640px) {
-  .wordmark { font-size: 28.5vw; }
+  .wordmark { font-size: 22.5vw; }
   .wordmark span { display: block; }
 }
 </style>

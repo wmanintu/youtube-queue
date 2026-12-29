@@ -126,4 +126,4 @@ chrome --autoplay-policy=no-user-gesture-required --kiosk https://<site>/g/<slug
 
 MIT License. Copyright (c) 2026 Wut Manintu. See [LICENSE](LICENSE).
 
-Built with Vue, Vue Router, Pinia, Vite, Bulma and Bootstrap Icons (MIT), IBM Plex and Silkscreen fonts (OFL-1.1), and Firebase (Apache-2.0). Music videos play from YouTube under its Terms of Service.
+Built with Vue, Vue Router, Pinia, Vite, Bulma and Bootstrap Icons (MIT), IBM Plex and Audiowide fonts (OFL-1.1), and Firebase (Apache-2.0). Music videos play from YouTube under its Terms of Service.

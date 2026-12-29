@@ -1,9 +1,9 @@
-// The look: colour band, pixel wordmark, mono labels, ink outlines, hard shadows.
+// The look: colour band, wide wordmark, mono labels, ink outlines, hard shadows.
 // Colours come from _palette.scss; Bulma's own variables are pointed at them.
 html, html[data-theme] {
   --ms-sans: 'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif;
   --ms-mono: 'IBM Plex Mono', 'IBM Plex Sans Thai', ui-monospace, monospace;
-  --ms-pixel: 'Silkscreen', 'IBM Plex Mono', monospace;
+  --ms-display: 'Audiowide', 'IBM Plex Sans Thai', 'IBM Plex Sans', sans-serif;
   --ms-gutter: clamp(1rem, 4.4vw, 4rem);
   --ms-shadow: 6px 6px 0 var(--ms-ink);
 
@@ -47,10 +47,11 @@ main a:not(.button, .group-card-link, .profile-link, .dropdown-item) {
 }
 
 // ---- Type ----
-.title { font-weight: 500; letter-spacing: -0.03em; }
-h1.title { font-size: clamp(2rem, 4.5vw, 3.5rem); line-height: 1.08; letter-spacing: -0.045em; }
-// Thai marks collide when letters are squeezed together.
-:lang(th) .title, :lang(th) h1.title { letter-spacing: 0; line-height: 1.35; }
+// Audiowide has one weight and no Thai: Thai letters come from Plex Sans Thai at 600,
+// and font-synthesis stops the browser from faking a bold Audiowide.
+.title, .modal-card-title, .group-name { font-family: var(--ms-display); font-weight: 600; font-synthesis: none; letter-spacing: 0; }
+h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
+:lang(th) h1.title { line-height: 1.35; }
 .heading, .np-time, .group-count, .chart-rank, .song-rank, .played-at { font-family: var(--ms-mono); }
 .heading { font-size: 0.8rem; letter-spacing: 0.04em; }
 
@@ -141,7 +142,7 @@ h1.title { font-size: clamp(2rem, 4.5vw, 3.5rem); line-height: 1.08; letter-spac
 .modal-card { border-radius: 0; }
 .modal-card-head, .modal-card-foot, .modal-card-body { border-radius: 0; background: var(--ms-raised); box-shadow: none; }
 .modal-card-head { background: var(--ms-brand); border-bottom: 1px solid var(--ms-ink); }
-.modal-card-title { color: var(--ms-on-brand); letter-spacing: -0.02em; }
+.modal-card-title { color: var(--ms-on-brand); }
 .modal-card-foot { gap: 0.5rem; }
 .modal-background { background: rgb(0 0 0 / 0.6); }
 

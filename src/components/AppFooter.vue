@@ -13,7 +13,7 @@ const credits = [
   ['Bootstrap Icons', 'https://icons.getbootstrap.com/', 'MIT'],
   ['node-qrcode', 'https://github.com/soldair/node-qrcode', 'MIT'],
   ['IBM Plex', 'https://github.com/IBM/plex', 'OFL-1.1'],
-  ['Silkscreen', 'https://github.com/googlefonts/silkscreen', 'OFL-1.1'],
+  ['Audiowide', 'https://fonts.google.com/specimen/Audiowide', 'OFL-1.1'],
   ['Firebase', 'https://firebase.google.com/', 'Apache-2.0'],
 ]
 </script>
