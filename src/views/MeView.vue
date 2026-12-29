@@ -75,7 +75,7 @@ async function copy() {
     <div v-if="!auth.user"><SignInPrompt action="save" /></div>
     <template v-else>
       <ProfilePhotoEditor />
-      <h2 class="title is-4 mt-5">{{ t('me.favorites') }}</h2>
+      <h2 class="title is-4 mt-6 slash-head">{{ t('me.favorites') }}</h2>
       <p v-if="error" class="notification is-danger is-light">{{ error }}</p>
       <div class="field">
         <input id="fav-public" type="checkbox" class="switch" :checked="isPublic" @change="toggle" />

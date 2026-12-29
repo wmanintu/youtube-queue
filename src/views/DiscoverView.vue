@@ -40,14 +40,14 @@ onBeforeUnmount(unsubGroups)
 
     <MusicCharts />
 
-    <h2 class="title is-4 mt-5">{{ t('discover.spacesTitle') }}</h2>
+    <h2 class="title is-4 mt-6 slash-head">{{ t('discover.spacesTitle') }}</h2>
     <p class="subtitle is-6 has-text-grey">{{ t('discover.spacesNote') }}</p>
     <p v-if="groupsLoaded && !groups.length" class="has-text-grey groups-empty">{{ t('discover.spacesEmpty') }}</p>
     <div class="columns is-multiline">
       <GroupHistoryCard v-for="g in groups" :key="g.id" :group="g" />
     </div>
 
-    <h2 class="title is-4 mt-6">{{ t('discover.sharedTitle') }}</h2>
+    <h2 class="title is-4 mt-6 slash-head">{{ t('discover.sharedTitle') }}</h2>
     <p class="subtitle is-6 has-text-grey">{{ t('discover.sharedNote') }}</p>
     <p v-if="error" class="notification is-danger is-light">{{ error }}</p>
     <p v-else-if="loaded && !profiles.length" class="has-text-grey">{{ t('discover.sharedEmpty') }}</p>

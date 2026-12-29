@@ -95,8 +95,8 @@ async function pick(group) {
   position: absolute; top: calc(100% + 0.25rem); right: 0; z-index: 40;
   min-width: 14rem; max-width: min(20rem, calc(100vw - 2rem)); max-height: 18rem; overflow-y: auto;
   padding: 0.4rem 0; background: var(--bulma-scheme-main, #fff);
-  border: 1px solid var(--bulma-border-weak); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); text-align: left;
+  border: 1px solid var(--ms-ink);
+  box-shadow: 4px 4px 0 var(--ms-ink); text-align: left;
 }
 .menu-head { padding: 0.35rem 1rem 0.5rem; font-size: 0.8rem; font-weight: 700; color: var(--bulma-text-weak); }
 .menu-empty { padding: 0.5rem 1rem; font-size: 0.85rem; color: var(--bulma-text-weak); }

@@ -93,6 +93,6 @@ async function useGoogle() {
 .avatar-fallback {
   display: flex; align-items: center; justify-content: center;
   width: 96px; height: 96px; border-radius: 9999px;
-  background: var(--bulma-primary); color: #fff; font-size: 2.5rem; font-weight: 700;
+  background: var(--ms-brand); color: var(--ms-on-brand); font-size: 2.5rem; font-weight: 700;
 }
 </style>

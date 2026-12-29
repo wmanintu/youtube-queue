@@ -15,6 +15,10 @@
     "test:rules": "firebase emulators:exec --project demo-office-mix --only firestore \"vitest run tests/rules\""
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
+    "@fontsource/ibm-plex-sans-thai": "^6.0.0",
+    "@fontsource/silkscreen": "^6.0.0",
     "bootstrap-icons": "^1.13.2",
     "bulma": "^1.0.4",
     "firebase": "^13.5.1",

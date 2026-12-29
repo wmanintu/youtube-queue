@@ -51,7 +51,8 @@ async function signOutAndClose() {
   <nav class="navbar" role="navigation" aria-label="main navigation">
     <div class="navbar-brand">
       <RouterLink class="navbar-item home-link" to="/" :title="t('nav.homeTitle')" @click="close">
-        <span class="icon" aria-hidden="true"><i class="bi bi-house-door-fill"></i></span>
+        <!-- The app's mark: four blocks of a level meter. -->
+        <svg class="mark" viewBox="0 0 8 6" aria-hidden="true"><path d="M0 3h2v3H0zM2 1h2v5H2zM4 2h2v4H4zM6 0h2v6H6z" /></svg>
         <span>{{ t('nav.home') }}</span>
       </RouterLink>
       <!-- Phones: the language and theme buttons stay visible next to the menu button. -->
@@ -152,10 +153,10 @@ async function signOutAndClose() {
 .avatar-button:focus-visible { outline: 2px solid var(--bulma-primary); outline-offset: 2px; }
 .avatar-initial {
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--bulma-primary); color: #fff; font-weight: 700;
+  background: var(--ms-on-brand); color: var(--ms-brand); font-weight: 500;
 }
 .account-menu .dropdown-menu { min-width: 11rem; }
-.home-link { font-weight: 600; }
+.mark { width: 2.4rem; height: 1.8rem; fill: currentColor; margin-right: 1rem; flex: none; }
 .lang-touch { margin-inline-start: auto; padding: 0; }
 .nav-tools { gap: 0.25rem; }
 .navbar-burger { margin-inline-start: 0; }

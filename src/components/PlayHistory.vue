@@ -49,7 +49,7 @@ onBeforeUnmount(() => unsub?.())
 
 <style scoped>
 .history-row { display: flex; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
-.history-thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; flex: none; }
+.history-thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; flex: none; }
 .history-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .history-actions { display: flex; align-items: flex-start; gap: 0.25rem; flex: none; }
 /* Beside the video (narrow): smaller picture, buttons on their own line. */

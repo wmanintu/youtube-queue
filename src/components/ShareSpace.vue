@@ -109,8 +109,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .share-card { max-width: 380px; width: calc(100% - 2rem); }
 .share-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr-box { display: flex; align-items: center; justify-content: center; min-height: 240px; }
-.qr-image { width: 240px; height: 240px; border-radius: 8px; image-rendering: pixelated; }
-.qr-loading { width: 240px; height: 240px; border-radius: 8px; background: var(--bulma-scheme-main-ter); }
+.qr-image { width: 240px; height: 240px; image-rendering: pixelated; }
+.qr-loading { width: 240px; height: 240px; background: var(--bulma-scheme-main-ter); }
 .share-link { display: flex; align-items: center; gap: 0.25rem; }
 .share-url { flex: 1; min-width: 0; }
 </style>

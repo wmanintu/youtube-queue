@@ -77,7 +77,7 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
 }
 .song-text { min-width: 0; }
 .song-rank { width: 1.25rem; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
-.song-thumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; flex: none; }
+.song-thumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; flex: none; }
 .song-actions { margin-left: auto; }
 .queue-actions .button { border: none; background: transparent; }
 .song-title { word-break: break-word; }

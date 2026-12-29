@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
     <div class="player-frame" :class="{ 'is-idle': waiting }">
       <div ref="host"></div>
       <div v-if="waiting" class="player-idle">
-        <p><i class="bi bi-music-note-beamed idle-icon" aria-hidden="true"></i><br />{{ t('player.idle1') }}<br />{{ t('player.idle2') }}</p>
+        <p class="idle-note"><i class="bi bi-music-note-beamed idle-icon" aria-hidden="true"></i><br />{{ t('player.idle1') }}<br />{{ t('player.idle2') }}</p>
       </div>
       <button v-else-if="blocked" class="button is-primary is-medium sound-on" type="button" @click="soundOn">
         <span class="icon" aria-hidden="true"><i class="bi bi-volume-up-fill"></i></span><span>{{ t('player.tapSound') }}</span>
@@ -226,7 +226,8 @@ onBeforeUnmount(() => {
   width: 100%;
   aspect-ratio: 16 / 9;
   background: #000;
-  border-radius: 8px;
+  border: 1px solid var(--ms-ink);
+  box-shadow: var(--ms-shadow);
   overflow: hidden;
 }
 .player-frame :deep(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -234,11 +235,13 @@ onBeforeUnmount(() => {
 .player-idle {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  text-align: center; color: #bbb; padding: 1rem;
+  text-align: center; color: var(--ms-on-brand); padding: 1rem;
+  background: radial-gradient(var(--ms-on-brand) 1px, transparent 1.5px) 0 0 / 24px 24px var(--ms-brand);
 }
+.idle-note { background: var(--ms-brand); padding: 1rem 1.5rem; font-weight: 500; }
 .idle-icon { font-size: 2.5rem; line-height: 1; }
 .sound-on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
-.player-controls { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; flex-wrap: wrap; }
+.player-controls { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
 .volume { width: 7rem; accent-color: var(--bulma-primary); }
 .player-note { margin-left: auto; }
 /* Phones: the slider shrinks so sound, volume, repeat and skip stay on one line. */

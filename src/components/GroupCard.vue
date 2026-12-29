@@ -44,12 +44,13 @@ onBeforeUnmount(() => {
 <style scoped>
 .group-card { padding: 0; display: flex; align-items: center; gap: 0.25rem; }
 .card-share { flex: none; }
-.group-card-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.75rem 0.5rem; color: inherit; border-radius: 6px; }
-.group-card-link:hover { background: var(--bulma-scheme-main-bis); }
-.thumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; flex: none; }
+.group-card-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 1.25rem 0; color: inherit; }
+.group-card-link:hover .group-name { background: var(--ms-mark); color: var(--ms-on-mark); }
+.thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; flex: none; }
 .thumb-empty { display: inline-flex; align-items: center; justify-content: center; background: var(--bulma-scheme-main-ter); color: var(--bulma-text-weak); }
 .group-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.group-name { font-weight: 600; font-size: 1.05rem; display: inline-flex; align-items: center; }
+.group-name { font-weight: 500; font-size: 1.35rem; letter-spacing: -0.02em; display: inline-flex; align-items: center; align-self: flex-start; max-width: 100%; }
 .group-song { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-count { flex: none; }
+@media screen and (max-width: 480px) { .thumb { width: 64px; } .group-name { font-size: 1.1rem; } }
 </style>

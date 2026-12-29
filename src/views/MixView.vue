@@ -177,7 +177,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
             </div>
           </NowPlaying>
 
-          <div class="queue-head mt-5">
+          <div class="queue-head slash-head mt-6">
             <h2 class="title is-5 mb-0 list-title">{{ searching ? t('mix.addSong') : showHistory ? t('mix.history') : t('mix.upNext') }}</h2>
             <div class="queue-tools">
               <button v-if="auth.isSignedIn && !wide" class="button is-ghost round-icon search-toggle" :class="{ 'is-on': searching }" type="button"
@@ -213,7 +213,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
         <!-- Wide screens: song search in its own column on the right; the music keeps playing. -->
         <aside v-if="auth.isSignedIn && wide" class="column is-4 search-side">
           <div class="search-panel">
-            <h2 class="title is-5">{{ t('mix.addSong') }}</h2>
+            <div class="slash-head mb-3"><h2 class="title is-5 mb-0">{{ t('mix.addSong') }}</h2></div>
             <AddSongPanel class="queue-search" :group-id="group.id" :queued-ids="queuedIds" :now-playing-id="nowPlayingId" />
           </div>
         </aside>
@@ -230,7 +230,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
 .round-icon { color: var(--bulma-text-weak); text-decoration: none; border-radius: 9999px; width: 2.5rem; padding: 0; }
 .round-icon .icon { font-size: 1.15rem; }
 .round-icon:hover { color: var(--bulma-text); background: var(--bulma-background); }
-.round-icon.is-on { color: var(--bulma-primary); background: color-mix(in srgb, var(--bulma-primary) 15%, transparent); }
+.round-icon.is-on { color: var(--ms-on-brand); background: var(--ms-brand); border-color: var(--ms-ink); }
 /* The search column stays in view; its results scroll on their own. */
 .search-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; padding-right: 0.25rem; }
 </style>

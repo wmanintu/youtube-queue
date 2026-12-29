@@ -75,7 +75,7 @@ function fmt(sec) {
 
 <style scoped>
 .np-thumb { width: 120px; }
-.np-thumb img { object-fit: cover; aspect-ratio: 16 / 9; border-radius: 4px; }
+.np-thumb img { object-fit: cover; aspect-ratio: 16 / 9; }
 .np-title { word-break: break-word; }
 @media screen and (max-width: 768px) {
   .np-thumb { width: 80px; }

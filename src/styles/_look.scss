@@ -1,0 +1,151 @@
+// The look: colour band, pixel wordmark, mono labels, ink outlines, hard shadows.
+// Colours come from _palette.scss; Bulma's own variables are pointed at them.
+html, html[data-theme] {
+  --ms-sans: 'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --ms-mono: 'IBM Plex Mono', 'IBM Plex Sans Thai', ui-monospace, monospace;
+  --ms-pixel: 'Silkscreen', 'IBM Plex Mono', monospace;
+  --ms-gutter: clamp(1rem, 4.4vw, 4rem);
+  --ms-shadow: 6px 6px 0 var(--ms-ink);
+
+  --bulma-family-primary: var(--ms-sans);
+  --bulma-family-secondary: var(--ms-sans);
+  --bulma-body-family: var(--ms-sans);
+  --bulma-body-background-color: var(--ms-paper);
+  --bulma-body-color: var(--ms-ink);
+  --bulma-scheme-main: var(--ms-raised);
+  --bulma-scheme-main-bis: var(--ms-sunk);
+  --bulma-scheme-main-ter: var(--ms-sunk);
+  --bulma-background: var(--ms-sunk);
+  --bulma-text: var(--ms-ink);
+  --bulma-text-strong: var(--ms-ink);
+  --bulma-text-weak: var(--ms-muted);
+  --bulma-title-color: var(--ms-ink);
+  --bulma-subtitle-color: var(--ms-muted);
+  --bulma-border: var(--ms-ink);
+  --bulma-border-weak: var(--ms-hairline);
+  // As a text or icon colour the brand can be too pale on paper, so "primary" is ink;
+  // brand fills are set where they are used.
+  --bulma-primary: var(--ms-ink);
+  --bulma-link: var(--ms-ink);
+  --bulma-link-text: var(--ms-ink);
+  --bulma-success: var(--ms-live);
+  --bulma-danger: var(--ms-danger);
+  background-color: var(--ms-paper);
+}
+body { min-height: 100vh; }
+.has-text-grey { color: var(--ms-muted) !important; }
+.has-text-danger, .help.is-danger { color: var(--ms-danger) !important; }
+// Red sits close to the pink, so errors also carry a mark.
+.help.is-danger::before { content: '! '; content: '! ' / ''; font-family: var(--ms-mono); font-weight: 500; }
+.help.is-success { color: var(--ms-live) !important; }
+.help.is-warning { color: var(--ms-ink) !important; }
+::selection { background: var(--ms-mark); color: var(--ms-on-mark); }
+:focus-visible { outline: 2px solid var(--ms-ink); outline-offset: 2px; }
+main a:not(.button, .group-card-link, .profile-link, .dropdown-item) {
+  color: var(--ms-ink); text-decoration: underline; text-underline-offset: 3px;
+  &:hover { background: var(--ms-mark); color: var(--ms-on-mark); }
+}
+
+// ---- Type ----
+.title { font-weight: 500; letter-spacing: -0.03em; }
+h1.title { font-size: clamp(2rem, 4.5vw, 3.5rem); line-height: 1.08; letter-spacing: -0.045em; }
+// Thai marks collide when letters are squeezed together.
+:lang(th) .title, :lang(th) h1.title { letter-spacing: 0; line-height: 1.35; }
+.heading, .np-time, .group-count, .chart-rank, .song-rank, .played-at { font-family: var(--ms-mono); }
+.heading { font-size: 0.8rem; letter-spacing: 0.04em; }
+
+// "/ UP NEXT" under a thin rule. On the row that holds an h2 or h3.
+.slash-head {
+  border-top: 1px solid var(--ms-ink);
+  padding-top: 0.85rem;
+  > .title, &.title {
+    font-family: var(--ms-mono); font-size: 0.9rem; font-weight: 500;
+    letter-spacing: 0.04em; line-height: 1.5; text-transform: uppercase;
+    &::before { content: '/ '; content: '/ ' / ''; }
+  }
+}
+.marked { background: var(--ms-mark); color: var(--ms-on-mark); padding: 0 0.3em; }
+
+// ---- Page frame ----
+.section { max-width: 1440px; margin-inline: auto; padding: clamp(2rem, 5vw, 4rem) var(--ms-gutter); }
+
+.navbar {
+  background: var(--ms-brand); color: var(--ms-on-brand); border: 0; min-height: 4.5rem;
+  padding-inline: max(calc(var(--ms-gutter) - 0.75rem), calc((100vw - 1440px) / 2 + var(--ms-gutter) - 0.75rem));
+  .navbar-brand { min-height: 4.5rem; }
+  .navbar-item, .button.is-ghost, .navbar-burger, .select select {
+    font-family: var(--ms-mono); font-size: 0.875rem; font-weight: 500;
+    letter-spacing: 0.035em; text-transform: uppercase; color: var(--ms-on-brand);
+    background-color: transparent;
+  }
+  a.navbar-item:hover, a.navbar-item:focus-visible { text-decoration: underline; text-underline-offset: 6px; }
+  a.navbar-item.router-link-exact-active:not(.home-link) { text-decoration: underline; text-underline-offset: 6px; }
+  :focus-visible { outline-color: var(--ms-on-brand); }
+  .select select { border: 0; box-shadow: none; }
+  .select select option { color: var(--ms-ink); background: var(--ms-raised); }
+  .select::after { border-color: var(--ms-on-brand) !important; }
+  .button.is-primary { background: var(--ms-on-brand); color: var(--ms-brand); border-color: var(--ms-on-brand); }
+}
+.navbar .dropdown-item { font-family: var(--ms-sans); text-transform: none; }
+.navbar-menu { background: transparent; box-shadow: none; }
+.dropdown-content { border: 1px solid var(--ms-ink); border-radius: 0; box-shadow: 4px 4px 0 var(--ms-ink); background: var(--ms-raised); }
+.dropdown-item { color: var(--ms-ink); &:hover { background: var(--ms-mark); color: var(--ms-on-mark); } }
+
+// ---- Buttons ----
+.button {
+  --bulma-button-focus-box-shadow-size: 0;
+  font-family: var(--ms-mono); font-size: 0.875rem; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase;
+  border-radius: 999px; border: 1px solid var(--ms-ink); box-shadow: none;
+  background: transparent; color: var(--ms-ink); padding: 0.7em 1.4em;
+  transition: background-color 0.12s, color 0.12s;
+  &:hover:not([disabled]) { background: var(--ms-mark); color: var(--ms-on-mark); border-color: var(--ms-ink); }
+  &.is-primary, &.is-info { background: var(--ms-brand); color: var(--ms-on-brand); }
+  &.is-primary:hover:not([disabled]), &.is-info:hover:not([disabled]) { background: var(--ms-ink); color: var(--ms-paper); }
+  &.is-small { font-size: 0.75rem; }
+  &.is-ghost { border-color: transparent; }
+  &.is-loading { color: transparent !important; }
+  &.is-loading::after { border-color: transparent transparent var(--ms-ink) var(--ms-ink); }
+}
+.navbar .button.is-ghost:hover { background: transparent; color: var(--ms-on-brand); border-color: var(--ms-on-brand); }
+.navbar .button.is-primary:hover:not([disabled]) { background: transparent; color: var(--ms-on-brand); border-color: var(--ms-on-brand); }
+.buttons.has-addons .button { border-radius: 0; padding-inline: 0.8em; }
+
+// ---- Fields, tags, bars ----
+.input, .select select {
+  border-radius: 0; border: 1px solid var(--ms-ink); box-shadow: none;
+  background: var(--ms-raised); color: var(--ms-ink);
+  &::placeholder { color: var(--ms-muted); opacity: 1; }
+  &:focus { outline: 2px solid var(--ms-ink); outline-offset: 1px; box-shadow: none; }
+}
+.select:not(.is-multiple):not(.is-loading)::after { border-color: var(--ms-ink); }
+.field.has-addons .button { border-radius: 0; height: 100%; }
+.tag {
+  border-radius: 0; font-family: var(--ms-mono);
+  &:not(body) { background: var(--ms-mark); color: var(--ms-on-mark); }
+}
+.tag.genre-chip {
+  border: 1px solid var(--ms-ink); border-radius: 999px; background: transparent; color: var(--ms-ink); padding-inline: 1.1em;
+  &:hover { background: var(--ms-mark); color: var(--ms-on-mark); }
+  &.is-primary { background: var(--ms-brand); color: var(--ms-on-brand); }
+}
+.progress {
+  border-radius: 0; height: 0.75rem; border: 1px solid var(--ms-ink); background: var(--ms-raised);
+  &::-webkit-progress-bar { background: var(--ms-raised); }
+  &::-webkit-progress-value { background: var(--ms-brand) !important; border-right: 1px solid var(--ms-ink); }
+  &::-moz-progress-bar { background: var(--ms-brand) !important; }
+}
+.notification { border: 1px solid var(--ms-ink); border-radius: 0; background: var(--ms-mark) !important; color: var(--ms-on-mark) !important; }
+
+// ---- Cards and dialogs ----
+.boxed, .modal-card { border: 1px solid var(--ms-ink); box-shadow: var(--ms-shadow); background: var(--ms-raised); }
+.modal-card { border-radius: 0; }
+.modal-card-head, .modal-card-foot, .modal-card-body { border-radius: 0; background: var(--ms-raised); box-shadow: none; }
+.modal-card-head { background: var(--ms-brand); border-bottom: 1px solid var(--ms-ink); }
+.modal-card-title { color: var(--ms-on-brand); letter-spacing: -0.02em; }
+.modal-card-foot { gap: 0.5rem; }
+.modal-background { background: rgb(0 0 0 / 0.6); }
+
+// Pictures are square-cornered everywhere, avatars aside.
+.section img:not(.is-rounded, .avatar) { border-radius: 0; }
+
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } }

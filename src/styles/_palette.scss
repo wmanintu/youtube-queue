@@ -1,0 +1,29 @@
+// Every colour of the app. Change them here only.
+// Hot pink, black ink and white, measured from the reference cover; the pale pink,
+// greys and the darker/lighter pinks for small text are derived from those three.
+:root {
+  --ms-brand: #f83c75;      // the loud band, main buttons, "on" states
+  --ms-on-brand: #0f0304;   // text on it
+  --ms-mark: #ffc4d5;       // highlighter behind words
+  --ms-on-mark: #0f0304;
+}
+html, html[data-theme='light'] {
+  --ms-paper: #ffffff;
+  --ms-raised: #ffffff;     // cards, inputs, menus
+  --ms-sunk: #f4edef;       // hover, empty thumbnails
+  --ms-ink: #0f0304;        // text, outlines, hard shadows
+  --ms-muted: #655a5d;
+  --ms-hairline: #d9cfd2;
+  --ms-live: #c4174f;       // "playing" and done: the brand pink, dark enough for small text
+  --ms-danger: #a80f0f;
+}
+html[data-theme='dark'] {
+  --ms-paper: #0f0304;
+  --ms-raised: #1c0d11;
+  --ms-sunk: #2c1a1f;
+  --ms-ink: #fefefe;
+  --ms-muted: #b8a8ad;
+  --ms-hairline: #453036;
+  --ms-live: #ff6a97;
+  --ms-danger: #ffa08f;
+}

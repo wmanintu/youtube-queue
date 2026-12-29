@@ -71,9 +71,9 @@ const recent = computed(() => history.value.slice(0, SHOWN))
 
 <style scoped>
 .card-thumb { width: 64px; }
-.card-thumb img { object-fit: cover; aspect-ratio: 16 / 9; border-radius: 4px; }
+.card-thumb img { object-fit: cover; aspect-ratio: 16 / 9; }
 .playing-tag { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 600; color: var(--bulma-success, #48c78e); }
-.group-history { padding-top: 0.75rem; border-top: 2px solid var(--bulma-border-weak); }
+.group-history { height: 100%; padding: 1.25rem; border: 1px solid var(--ms-ink); background: var(--ms-raised); }
 .card-song-title { word-break: break-word; }
 .card-history-row { padding-top: 0.5rem; margin-top: 0.5rem; }
 </style>

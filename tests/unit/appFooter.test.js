@@ -9,10 +9,10 @@ describe('AppFooter', () => {
     expect(text).toContain('Music Space')
     expect(text).toContain('Wut Manintu')
     expect(w.find('a[href="https://opensource.org/license/mit"]').text()).toBe('MIT License')
-    for (const name of ['Vue', 'Vue Router', 'Pinia', 'Vite', 'Bulma', 'Bootstrap Icons', 'node-qrcode', 'Firebase', 'YouTube']) {
+    for (const name of ['Vue', 'Vue Router', 'Pinia', 'Vite', 'Bulma', 'Bootstrap Icons', 'node-qrcode', 'IBM Plex', 'Silkscreen', 'Firebase', 'YouTube']) {
       expect(w.findAll('a').some((a) => a.text() === name)).toBe(true)
     }
-    expect(text).toContain('node-qrcode and Firebase.')
+    expect(text).toContain('Silkscreen and Firebase.')
     // Every outside link opens in a new tab without passing this page along.
     for (const a of w.findAll('a')) {
       expect(a.attributes('target')).toBe('_blank')

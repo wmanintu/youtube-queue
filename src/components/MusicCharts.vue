@@ -83,7 +83,7 @@ onBeforeUnmount(() => unsubGroups?.())
 
 <template>
   <div class="music-charts">
-    <div class="charts-head">
+    <div class="charts-head slash-head">
       <h2 class="title is-4 mb-0">{{ t('charts.title') }}</h2>
       <div class="select is-small">
         <select v-model="region" :aria-label="t('charts.country')">
@@ -132,8 +132,7 @@ onBeforeUnmount(() => unsubGroups?.())
 
 <style scoped>
 .charts-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.genre-chip { cursor: pointer; border: none; }
-.genre-chip:not(.is-primary):hover { background: var(--bulma-background-hover, var(--bulma-background)); }
+.genre-chip { cursor: pointer; }
 /* Wide screens: the genre's 10 songs in two columns, like the charts above. */
 @media screen and (min-width: 1024px) {
   .columns-2 { column-count: 2; column-gap: 1.5rem; }

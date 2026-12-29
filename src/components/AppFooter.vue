@@ -12,6 +12,8 @@ const credits = [
   ['Bulma', 'https://bulma.io/', 'MIT'],
   ['Bootstrap Icons', 'https://icons.getbootstrap.com/', 'MIT'],
   ['node-qrcode', 'https://github.com/soldair/node-qrcode', 'MIT'],
+  ['IBM Plex', 'https://github.com/IBM/plex', 'OFL-1.1'],
+  ['Silkscreen', 'https://github.com/googlefonts/silkscreen', 'OFL-1.1'],
   ['Firebase', 'https://firebase.google.com/', 'Apache-2.0'],
 ]
 </script>
@@ -41,10 +43,11 @@ const credits = [
 
 <style scoped>
 .app-footer {
-  margin-top: 3rem; padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--bulma-border-weak);
-  font-size: 0.8rem; color: var(--bulma-text-weak); text-align: center;
+  margin-top: 3rem; padding: 1.5rem var(--ms-gutter) calc(1.5rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ms-ink);
+  font-size: 0.8rem; color: var(--bulma-text-weak); 
 }
+.app-footer .container { max-width: calc(1440px - 2 * var(--ms-gutter)); }
 .app-footer p + p { margin-top: 0.35rem; }
 .app-footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .app-footer a:hover { color: var(--bulma-link, var(--bulma-primary)); }
