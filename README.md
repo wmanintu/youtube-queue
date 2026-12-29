@@ -109,6 +109,20 @@ npm run test:rules   # Firestore rules tests (starts the emulator itself, needs 
 
 This publishes Hosting, Firestore rules and indexes, and Realtime Database rules.
 
+### Automatic deploys
+
+[`deploy.yml`](.github/workflows/deploy.yml) runs the tests on every push. On `master`, when they pass, it publishes everything above to the live project. Set it up once:
+
+1. In [Google Cloud Shell](https://shell.cloud.google.com), signed in as the project's owner:
+
+   ```bash
+   git clone https://github.com/wmanintu/youtube-queue && bash youtube-queue/scripts/setup-deploy.sh
+   ```
+
+   No password or key is stored on GitHub: Google accepts a deploy only from this repository's `master` branch.
+2. Save the contents of the live `.env` as a repository secret named `PRODUCTION_ENV` ([add it here](https://github.com/wmanintu/youtube-queue/settings/secrets/actions/new)).
+3. Under **Actions → Test and deploy**, press **Run workflow** on `master`. Until step 2 is done, the deploy is skipped with a warning.
+
 ## Groups and profiles
 
 - **Account menu:** signed in, the top bar shows only your avatar (or your first initial). Tapping it opens a menu with **My profile** and **Sign out**; tapping outside or pressing Esc closes it.

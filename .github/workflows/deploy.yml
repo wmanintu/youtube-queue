@@ -1,0 +1,65 @@
+# Every push: run the tests. On master, when they pass: build and publish to live
+# (site, Firestore rules and indexes, Realtime Database rules).
+# One-time setup: see "Automatic deploys" in README.md.
+name: Test and deploy
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PROJECT: tidal-horizon-233700
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ['test', 'test:rules']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.suite == 'test:rules' # the Firestore emulator needs Java
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run ${{ matrix.suite }}
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One deploy at a time; a running one is never cut off halfway.
+    concurrency: { group: deploy-live, cancel-in-progress: false }
+    permissions:
+      contents: read
+      id-token: write # lets Google check that this run is this repo's master branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Read the live settings
+        id: settings
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+        run: bash scripts/ci-settings.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.settings.outputs.ready == 'true'
+        with: { node-version: 24, cache: npm }
+      - if: steps.settings.outputs.ready == 'true'
+        run: npm ci && npm run build
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          project_id: ${{ env.PROJECT }}
+          workload_identity_provider: projects/${{ steps.settings.outputs.project_number }}/locations/global/workloadIdentityPools/github/providers/youtube-queue
+          service_account: github-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
+      - if: steps.settings.outputs.ready == 'true'
+        run: npx firebase deploy --project "$PROJECT" --non-interactive
