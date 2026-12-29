@@ -16,10 +16,10 @@ const Q = `${G}/queue/${VID}`
 const E1 = 'entry-1-aaaaaaaaaa'
 const agoTs = (ms) => Timestamp.fromMillis(Date.now() - ms)
 
-const group = (speaker) => ({
-  name: 'Mix', slug: 'g1', createdBy: 'owner', createdAt: Timestamp.now(), nowPlaying: null, speaker,
+const group = (speaker, np = null) => ({
+  name: 'Mix', slug: 'g1', createdBy: 'owner', createdAt: Timestamp.now(), nowPlaying: np, speaker,
 })
-const seedGroup = (speaker) => seed(env, (db) => setDoc(doc(db, G), group(speaker)))
+const seedGroup = (speaker, np) => seed(env, (db) => setDoc(doc(db, G), group(speaker, np)))
 const claim = (uid, deviceId = 'dev-' + uid) =>
   updateDoc(doc(as(env, uid), G), { speaker: { uid, deviceId, heartbeatAt: serverTimestamp() } })
 
@@ -27,6 +27,8 @@ const nowPlaying = () => ({
   videoId: VID, title: 'Song', thumbnail: 'https://i.ytimg.com/vi/x/mq.jpg', durationSec: 200,
   addedByName: 'Alice', startedAt: serverTimestamp(),
 })
+// A 200 s song that started this long ago.
+const playingFor = (ms) => ({ ...nowPlaying(), startedAt: agoTs(ms) })
 // The queued song seeded in 'speaker writes', as nowPlaying (same title, picture, length, adder).
 const queued = {
   videoId: VID, title: 'Song', channelTitle: 'C', thumbnail: 'https://t', durationSec: 200,
@@ -55,12 +57,12 @@ describe('speaker claim', () => {
     await seedGroup(null)
     await assertSucceeds(claim('alice'))
   })
-  it('claim when heartbeat 30 s old fails', async () => {
-    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(30000) })
+  it('claim when heartbeat 30 s old fails while a song plays', async () => {
+    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(30000) }, playingFor(100_000))
     await assertFails(claim('alice'))
   })
-  it('claim when heartbeat 91 s old succeeds', async () => {
-    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(91000) })
+  it('claim when heartbeat 91 s old succeeds while a song plays', async () => {
+    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(91000) }, playingFor(100_000))
     await assertSucceeds(claim('alice'))
   })
   it('same user can re-claim while their heartbeat is fresh', async () => {
@@ -242,8 +244,8 @@ describe('anonymous monitor (speaker only)', () => {
     await assertSucceeds(updateDoc(doc(db, G), { speaker: { uid: 'anon1', deviceId: 'd', heartbeatAt: serverTimestamp() } }))
   })
 
-  it('cannot take over a live speaker', async () => {
-    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(30000) })
+  it('cannot take over a live speaker while a song plays', async () => {
+    await seedGroup({ uid: 'sam', deviceId: 'd1', heartbeatAt: agoTs(30000) }, playingFor(100_000))
     const db = anonDb('anon1')
     await assertFails(updateDoc(doc(db, G), { speaker: { uid: 'anon1', deviceId: 'd', heartbeatAt: serverTimestamp() } }))
   })

@@ -60,6 +60,35 @@ describe('useMixDriver', () => {
     expect(t.api().driving.value).toBe(true)
   })
 
+  it('songs wait and the page holding the job does nothing (it closed): this one takes over in seconds', async () => {
+    const t = setup({ id: 'eng', speaker: { deviceId: 'gone', heartbeatAt: NOW - 1_000 }, nowPlaying: null })
+    await flushPromises()
+    vi.advanceTimersByTime(10_000)
+    expect(claimSpeaker).not.toHaveBeenCalled() // nothing queued: nothing to rescue
+    t.songs.value = [{ id: 'a' }]
+    await flushPromises()
+    vi.advanceTimersByTime(2_000)
+    expect(claimSpeaker).not.toHaveBeenCalled() // a live page gets its chance first
+    vi.advanceTimersByTime(3_000)
+    await flushPromises()
+    expect(claimSpeaker).toHaveBeenCalledWith('eng', 'uid-1', 'me', expect.objectContaining({ stuckDeviceId: 'gone' }))
+    expect(advance).toHaveBeenCalledWith('eng', null, { skipped: false })
+  })
+
+  it('a live page starts the song in time: no takeover; a song long over is taken over', async () => {
+    const speaker = { deviceId: 'other', heartbeatAt: NOW }
+    const t = setup({ id: 'eng', speaker, nowPlaying: null })
+    t.songs.value = [{ id: 'a' }, { id: 'b' }]
+    vi.advanceTimersByTime(1_000)
+    t.group.value = { ...t.group.value, nowPlaying: np({ startedAt: NOW + 1_000, durationSec: 30 }) }
+    await flushPromises()
+    vi.advanceTimersByTime(48_000)
+    expect(claimSpeaker).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(4_000) // over 20 s past its end
+    await flushPromises()
+    expect(claimSpeaker).toHaveBeenCalledTimes(1)
+  })
+
   it('when the page keeping the room going leaves, an open page takes over at once', async () => {
     const t = setup({ id: 'eng', speaker: { deviceId: 'other', heartbeatAt: NOW - 5_000 }, nowPlaying: null })
     await flushPromises()

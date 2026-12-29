@@ -51,6 +51,15 @@ export function isSpeakerOnline(speaker, nowMs) {
   return nowMs - toMillis(speaker.heartbeatAt) <= SPEAKER_STALE_MS
 }
 
+// The song should have been moved on by now: it ended this long ago and the page
+// keeping the room going did nothing. Same number as claimOk() in firestore.rules;
+// longer than that page's own fallback (END_GRACE_SEC + one tick in useMixDriver).
+export const OVERDUE_SEC = 20
+export function isOverdue(nowPlaying, nowMs) {
+  if (!nowPlaying) return false
+  return (nowMs - toMillis(nowPlaying.startedAt)) / 1000 > (nowPlaying.durationSec || 0) + OVERDUE_SEC
+}
+
 // What a viewer should show as "Now playing" (or null). While a page is keeping
 // the room going (live speaker claim) it is the current song. Without one (the
 // page that kept it going just closed or left, or its heartbeat is late) the

@@ -105,7 +105,7 @@ This publishes Hosting, Firestore rules and indexes, and Realtime Database rules
 
 ## Keeping the queue moving
 
-There is no separate player screen any more. One open mix page per room quietly keeps the queue moving: it starts the first song when something is queued, moves to the next one when a song ends, and skips songs YouTube won't play outside its site. It picks itself: any open page takes the job when no other page has checked in for 90 s, and gives it up when it closes or switches room. Signed-out visitors get an anonymous Firebase session for this. The old address `/g/<slug>/speaker` now just opens the mix page.
+There is no separate player screen any more. One open mix page per room quietly keeps the queue moving: it starts the first song when something is queued, moves to the next one when a song ends, and skips songs YouTube won't play outside its site. It picks itself: any open page takes the job when no other page has checked in for 90 s, or when songs are waiting and nobody starts them for 3 s, and gives it up when it closes or switches room. Signed-out visitors get an anonymous Firebase session for this. The old address `/g/<slug>/speaker` now just opens the mix page.
 
 For an unattended office screen, open the mix page in Chrome so it can play sound without a tap:
 
@@ -119,7 +119,7 @@ chrome --autoplay-policy=no-user-gesture-required --kiosk https://<site>/g/<slug
 - **No IP-based limits.** Firestore rules can't see client IPs, and office NAT puts everyone on one IP anyway.
 - **Sound plays on every device with the mix page open.** Use the mute button on devices that should stay quiet; that choice is remembered on the device.
 - The queue only moves while at least one device has the room's mix page open. With none open, the room shows as quiet and starts again from the next queued song when someone opens it.
-- When the page that keeps the queue moving is closed without warning (a crash, a lost connection), another open page takes over within about 90 s.
+- When the page that keeps the queue moving is closed without warning (a crash, a lost connection), the current song plays on; another open page takes over about 20 s after it ends at the latest (3 s if nothing was playing). A **Skip** pressed before that can take up to about 90 s.
 - History (`/g/<slug>/history`, linked from each mix page) keeps the songs played in the last 24 hours. Signed-in people can put a song from there back into the queue with **↺ Queue again** (it goes to the end, after the same checks as any add: still embeddable, not already queued or playing, 1 add per 10 s).
 
 ## License

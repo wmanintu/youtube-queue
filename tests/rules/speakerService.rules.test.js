@@ -43,6 +43,10 @@ const seedSong = (id, pos, extra = {}) => seed(env, (db) => setDoc(doc(db, `grou
   durationSec: 200, addedByUid: 'u1', addedByName: 'Ann', addedAt: ago(60_000), entryId: `entry-${id}-xx`,
   pos, ...extra,
 }))
+// A 100 s song that started this long ago.
+const playingFor = (ms) => ({
+  videoId: A, title: 'T', thumbnail: 'https://t/x.jpg', durationSec: 100, addedByName: 'Ann', startedAt: ago(ms),
+})
 const aliceSpeaker = () => ({ uid: 'alice', deviceId: 'dev-alice', heartbeatAt: Timestamp.now() })
 
 beforeEach(async () => {
@@ -73,17 +77,50 @@ describe('claimSpeaker', () => {
   })
 
   it('is busy when the rules refuse (pre-read fooled by a fast device clock)', async () => {
-    await seedGroup({ uid: 'bob', deviceId: 'dev-bob', heartbeatAt: ago(10_000) })
+    await seedGroup({ uid: 'bob', deviceId: 'dev-bob', heartbeatAt: ago(10_000) }, playingFor(50_000))
     asUser('alice')
     expect(await claimSpeaker(G, 'alice', 'dev-alice', { nowMs: Date.now() + 600_000 })).toBe('busy')
     expect((await read(`groups/${G}`)).speaker.uid).toBe('bob')
   })
 
   it('takes over once the heartbeat is older than 90 s', async () => {
-    await seedGroup({ uid: 'bob', deviceId: 'dev-bob', heartbeatAt: ago(120_000) })
+    await seedGroup({ uid: 'bob', deviceId: 'dev-bob', heartbeatAt: ago(120_000) }, playingFor(50_000))
     asUser('alice')
     expect(await claimSpeaker(G, 'alice', 'dev-alice')).toBe('claimed')
     expect((await read(`groups/${G}`)).speaker.uid).toBe('alice')
+  })
+
+  describe('a live claim whose page left the queue standing still', () => {
+    const bob = () => ({ uid: 'bob', deviceId: 'dev-bob', heartbeatAt: ago(5_000) })
+    const take = (stuckDeviceId = 'dev-bob') => claimSpeaker(G, 'alice', 'dev-alice', { stuckDeviceId })
+
+    it('is taken over when nothing is playing, and the queue then starts', async () => {
+      await seedGroup(bob())
+      await seedSong(A, 0)
+      asUser('alice')
+      expect(await take()).toBe('claimed')
+      expect((await advance(G, null)).videoId).toBe(A)
+    })
+    it('is taken over when the song is long over', async () => {
+      await seedGroup(bob(), playingFor(125_000))
+      asUser('alice')
+      expect(await take()).toBe('claimed')
+    })
+    it('is not taken over mid-song, nor just after the end; the rules refuse it too', async () => {
+      for (const startedAgo of [50_000, 110_000]) {
+        await seedGroup(bob(), playingFor(startedAgo))
+        const db = asUser('alice')
+        expect(await take()).toBe('busy')
+        await expect(updateDoc(doc(db, `groups/${G}`), {
+          speaker: { uid: 'alice', deviceId: 'dev-alice', heartbeatAt: serverTimestamp() },
+        })).rejects.toMatchObject({ code: 'permission-denied' })
+      }
+    })
+    it('is not taken from a device that only just took over', async () => {
+      await seedGroup(bob())
+      asUser('alice')
+      expect(await take('dev-older')).toBe('busy')
+    })
   })
 
   it('same uid, another device (tab) with a live heartbeat → busy', async () => {

@@ -63,7 +63,10 @@ service cloud.firestore {
     }
     // Claim (or take over) the speaker slot: only `speaker` changes, it names the
     // caller, heartbeat is server time, and the old claim is empty, the caller's
-    // own, or stale (heartbeat older than 90 s).
+    // own, or stale (heartbeat older than 90 s), or its page left the queue standing
+    // still: nothing is playing, or the song ended over 20 s ago (OVERDUE_SEC in
+    // lib/queue.js). A closing tab often can't release its claim, and without this
+    // the next song would wait out the 90 s.
     function claimOk() {
       let old = resource.data.speaker;
       let sp = request.resource.data.speaker;
@@ -75,7 +78,13 @@ service cloud.firestore {
           && sp.heartbeatAt == request.time
           && (old == null
               || old.uid == request.auth.uid
-              || request.time > old.heartbeatAt + duration.value(90, 's'));
+              || request.time > old.heartbeatAt + duration.value(90, 's')
+              || queueStandsStill());
+    }
+    function queueStandsStill() {
+      let np = resource.data.get('nowPlaying', null);
+      return np == null
+          || request.time > np.startedAt + duration.value(np.durationSec + 20, 's');
     }
     function nowPlayingOk(np) {
       return np == null
