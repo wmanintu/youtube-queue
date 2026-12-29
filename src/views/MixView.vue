@@ -161,7 +161,19 @@ function toggleHistory() {
   showHistory.value = !showHistory.value
   if (showHistory.value) showSearch.value = false
 }
-watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
+// Signed out: "Sign in to add" sits where the search would be. Only once the sign-in
+// state is known, so it never flashes for signed-in people.
+const offerSignIn = computed(() => auth.ready && !auth.isSignedIn)
+let searchAfterSignIn = false
+function signInToAdd() {
+  searchAfterSignIn = true
+  auth.signIn()
+}
+watch(() => auth.isSignedIn, (on) => {
+  if (!on) showSearch.value = false
+  else if (searchAfterSignIn && !wide.value && !showSearch.value) toggleSearch()
+  searchAfterSignIn = false
+})
 </script>
 
 <template>
@@ -202,6 +214,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
               <p v-if="!searching && !showHistory && upNextTotal" class="is-size-7 has-text-grey queue-total">{{ upNextTotal }}</p>
             </div>
             <div class="queue-tools">
+              <button v-if="offerSignIn && !wide" class="button is-small is-primary sign-in-add" type="button" @click="signInToAdd">{{ t('signin.add') }}</button>
               <button v-if="auth.isSignedIn && !wide" class="button is-small search-toggle" :class="{ 'is-primary': !searching }" type="button"
                 :aria-expanded="searching" :title="searching ? t('mix.hideSearch') : t('mix.searchSong')" @click="toggleSearch">
                 <span class="icon" aria-hidden="true"><i class="bi" :class="searching ? 'bi-x-lg' : 'bi-plus-lg'"></i></span><span>{{ searching ? t('common.close') : t('mix.addSong') }}</span>
@@ -232,8 +245,8 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
           />
         </div>
 
-        <!-- Wide screens: song search in its own column on the right; the music keeps playing. -->
-        <aside v-if="auth.isSignedIn && wide" class="column is-4 search-side">
+        <!-- Wide screens: song search (signed out: "Sign in to add") in its own column on the right; the music keeps playing. -->
+        <aside v-if="(auth.isSignedIn || offerSignIn) && wide" class="column is-4 search-side">
           <div class="search-panel">
             <div class="slash-head mb-3"><h2 class="title is-5 mb-0">{{ t('mix.addSong') }}</h2></div>
             <AddSongPanel class="queue-search" :group-id="group.id" :queued-ids="queuedIds" :now-playing-id="nowPlayingId" />

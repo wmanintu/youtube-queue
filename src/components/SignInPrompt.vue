@@ -12,8 +12,8 @@ const auth = useAuthStore()
 
 <template>
   <button
-    class="button is-light sign-in-prompt"
-    :class="compact ? 'is-small' : 'is-fullwidth'"
+    class="button sign-in-prompt"
+    :class="compact ? 'is-small is-light' : 'is-fullwidth is-primary'"
     type="button"
     @click="auth.signIn()"
   >

@@ -80,7 +80,8 @@ describe('MixView', () => {
     expect(w.find('a.history-link').exists()).toBe(false)
   })
 
-  it('signed out: no add, favorite, rearrange or remove buttons', async () => {
+  it('signed out: a way to sign in to add, but no favorite, rearrange or remove buttons', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) // a phone
     const w = mountMix()
     h.groupCb({ ...group, speaker: live }); h.queueCb([q('aaaaaaaaaaa', 1)]); await flushPromises()
     expect(w.find('button.add-open').exists()).toBe(false)
@@ -88,10 +89,21 @@ describe('MixView', () => {
     expect(w.find('.modal').exists()).toBe(false)
     expect(w.find('.favorite-button').exists()).toBe(false)
     expect(w.text()).not.toContain('Add a song')
-    expect(w.text()).not.toContain('Sign in to')
+    expect(w.text()).not.toContain('Sign in to') // not known yet whether they're signed in
+    const auth = useAuthStore()
+    auth.signIn = vi.fn(async () => {})
+    auth.ready = true; await flushPromises()
+    const btn = w.find('button.sign-in-add')
+    expect(btn.text()).toBe('Sign in to add')
     expect(w.find('button.move-up').exists()).toBe(false)
     expect(w.find('button.remove-song').exists()).toBe(false)
     expect(w.text()).not.toContain('vote')
+    // After signing in from here, the search opens ready to use.
+    await btn.trigger('click')
+    expect(auth.signIn).toHaveBeenCalledTimes(1)
+    auth.user = { uid: 'u1', displayName: 'Ann' }; await flushPromises()
+    expect(w.find('button.sign-in-add').exists()).toBe(false)
+    expect(w.find('.queue-search input').exists()).toBe(true)
   })
 
   it('signed in: ↑ / ↓ move a song one place, ✕ removes it after confirming (space creator)', async () => {
@@ -306,11 +318,15 @@ describe('MixView layout', () => {
     routeState.route.params.slug = 'eng'
   })
 
-  it('signed out: no search column or icon; the history toggle still works', async () => {
+  it('wide screens, signed out: "Sign in to add" in the column, no search; the history toggle still works', async () => {
     setWide(true)
     const w = mountMix()
     h.groupCb(group); await flushPromises()
     expect(w.find('.search-side').exists()).toBe(false)
+    useAuthStore().ready = true; await flushPromises()
+    expect(w.find('.search-side .sign-in-prompt').text()).toBe('Sign in to add')
+    expect(w.find('.search-side input').exists()).toBe(false)
+    expect(w.find('.sign-in-add').exists()).toBe(false)
     expect(w.find('.search-toggle').exists()).toBe(false)
     expect(w.find('.history-toggle').exists()).toBe(true)
   })
