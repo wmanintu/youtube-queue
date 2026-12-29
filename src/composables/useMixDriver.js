@@ -4,7 +4,7 @@
 // picked by itself: an open page takes the job whenever no other page has
 // checked in for 90 s, and gives it up when it closes or switches room. A closing
 // tab often can't tell the server in time, so an open page also takes the job
-// when songs wait and nobody starts them (STUCK_MS), or a song is long over.
+// when songs wait and nobody starts them (STUCK_MS), a song is long over, or a skip is ignored.
 // Signed-out visitors get an anonymous session just for this.
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
@@ -12,7 +12,7 @@ import {
   advance, claimSpeaker, cleanupHistory, getDeviceId, releaseSpeaker, startHeartbeat, watchClaim,
 } from '../services/speaker.js'
 import { shouldSkipOnError } from '../lib/speakerLogic.js'
-import { isOverdue, isSpeakerOnline, toMillis } from '../lib/queue.js'
+import { isOverdue, isSpeakerOnline, skipAsked, skipIgnored, toMillis } from '../lib/queue.js'
 import { isPastEnd } from '../lib/clock.js'
 
 export const CLAIM_CHECK_MS = 15_000
@@ -20,6 +20,9 @@ export const TICK_MS = 5_000
 // A live page starts a waiting song within about a second; after this long it is gone.
 export const STUCK_MS = 3_000
 export const STUCK_CHECK_MS = 1_000
+// When taking the job fails (offline, refused), wait longer before each new try.
+export const RETRY_MIN_MS = 2_000
+export const RETRY_MAX_MS = 60_000
 // Move on this long after a song's end even if no player reported it ended.
 export const END_GRACE_SEC = 10
 // A player's "ended" only counts this close to the song's real end, so someone
@@ -41,6 +44,8 @@ export function useMixDriver({ group, songs, serverNow }) {
   let unsubClaim = null
   let cleanupTimer = null
   let tickTimer = null
+  let failures = 0
+  let retryAt = 0
   let waiting = null // { key, since }: songs wait, nothing plays, and this device should start them
 
   const gid = () => group.value?.id ?? null
@@ -53,7 +58,7 @@ export function useMixDriver({ group, songs, serverNow }) {
     if (!other || other === deviceId) return (waiting = null)
     if (g.nowPlaying || !songs.value.length) {
       waiting = null
-      return isOverdue(g.nowPlaying, serverNow()) ? other : null
+      return isOverdue(g.nowPlaying, serverNow()) || skipIgnored(g, serverNow()) ? other : null
     }
     // Restarts when someone else takes the job, so they get their turn to start the song.
     const key = `${g.id}/${other}`
@@ -61,9 +66,19 @@ export function useMixDriver({ group, songs, serverNow }) {
     return Date.now() - waiting.since >= STUCK_MS ? other : null
   }
 
+  function claimFailed() {
+    retryAt = Date.now() + Math.min(RETRY_MIN_MS * 2 ** failures, RETRY_MAX_MS)
+    failures++
+  }
+  // The room or the page holding the job changed: whatever failed before may work now.
+  function claimAfresh() {
+    failures = retryAt = 0
+    tryClaim()
+  }
+
   async function tryClaim(stuckDeviceId = null) {
     const g = group.value
-    if (disposed || driving.value || claiming || !g) return
+    if (disposed || driving.value || claiming || !g || Date.now() < retryAt) return
     const sp = g.speaker
     if (sp && sp.deviceId !== deviceId && sp.deviceId !== stuckDeviceId && isSpeakerOnline(sp, serverNow())) return
     claiming = true
@@ -71,10 +86,12 @@ export function useMixDriver({ group, songs, serverNow }) {
       const uid = await auth.speakerUid()
       if (disposed || gid() !== g.id) return
       const r = await claimSpeaker(g.id, uid, deviceId, { nowMs: serverNow(), stuckDeviceId })
-      if (r !== 'claimed') return
+      if (r !== 'claimed') return claimFailed()
+      failures = 0
       if (disposed || gid() !== g.id) return void releaseSpeaker(g.id, deviceId).catch(() => {})
       startDriving(g.id)
     } catch (e) {
+      claimFailed()
       console.warn('could not take over moving the queue', e)
     } finally {
       claiming = false
@@ -117,14 +134,6 @@ export function useMixDriver({ group, songs, serverNow }) {
     }
   }
 
-  // Someone asked to skip this play of the song (made after it started).
-  function skipWanted(np) {
-    const req = group.value?.skipRequest
-    if (!req || req.videoId !== np.videoId || req.at == null) return false
-    const sa = startedMs(np)
-    return sa != null && toMillis(req.at) >= sa
-  }
-
   // Start the queue when idle; move on once the song is well past its end, or skipped.
   function tick() {
     if (!driving.value || advancing) return
@@ -135,7 +144,7 @@ export function useMixDriver({ group, songs, serverNow }) {
     }
     const sa = startedMs(np)
     if (sa == null) return // just started; server time still on its way
-    if (skipWanted(np)) return doAdvance(np, true)
+    if (skipAsked(group.value)) return doAdvance(np, true)
     if (isPastEnd((serverNow() - sa) / 1000, (np.durationSec || 0) + END_GRACE_SEC)) doAdvance(np, false)
   }
 
@@ -157,10 +166,10 @@ export function useMixDriver({ group, songs, serverNow }) {
 
   watch(gid, (id) => {
     if (drivingId && id !== drivingId) stopDriving(true)
-    tryClaim()
+    claimAfresh()
   }, { immediate: true })
   // The page that kept the room going left (claim cleared) or another took over: check at once.
-  watch(() => group.value?.speaker?.deviceId ?? null, () => tryClaim())
+  watch(() => group.value?.speaker?.deviceId ?? null, claimAfresh)
   watch(() => [nowPlaying()?.videoId ?? null, startedMs(nowPlaying()), songs.value.length,
     group.value?.skipRequest?.at != null ? toMillis(group.value.skipRequest.at) : null], tick)
   const checkTimer = setInterval(() => tryClaim(), CLAIM_CHECK_MS)

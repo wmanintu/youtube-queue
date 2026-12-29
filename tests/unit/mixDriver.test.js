@@ -89,6 +89,34 @@ describe('useMixDriver', () => {
     expect(claimSpeaker).toHaveBeenCalledTimes(1)
   })
 
+  it('a skip nobody carries out: this page takes over and skips', async () => {
+    const cur = np()
+    const t = setup({ id: 'eng', speaker: { deviceId: 'gone', heartbeatAt: NOW }, nowPlaying: cur, skipRequest: { videoId: cur.videoId, at: NOW } })
+    await flushPromises()
+    vi.advanceTimersByTime(2_000)
+    expect(claimSpeaker).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(2_000)
+    await flushPromises()
+    expect(claimSpeaker).toHaveBeenCalledWith('eng', 'uid-1', 'me', expect.objectContaining({ stuckDeviceId: 'gone' }))
+    expect(advance).toHaveBeenCalledWith('eng', cur, { skipped: true })
+    t.w.unmount()
+  })
+
+  it('waits longer after each failed takeover, and starts afresh when the job changes hands', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    claimSpeaker.mockRejectedValue(new Error('offline'))
+    const t = setup({ id: 'eng', speaker: { deviceId: 'gone', heartbeatAt: NOW }, nowPlaying: null })
+    t.songs.value = [{ id: 'a' }]
+    for (let i = 0; i < 60; i++) { vi.advanceTimersByTime(1_000); await flushPromises() }
+    expect(claimSpeaker.mock.calls.length).toBeGreaterThanOrEqual(4)
+    expect(claimSpeaker.mock.calls.length).toBeLessThanOrEqual(6)
+    claimSpeaker.mockReset().mockResolvedValue('claimed')
+    t.group.value = { ...t.group.value, speaker: null }
+    await flushPromises()
+    expect(t.api().driving.value).toBe(true)
+    warn.mockRestore()
+  })
+
   it('when the page keeping the room going leaves, an open page takes over at once', async () => {
     const t = setup({ id: 'eng', speaker: { deviceId: 'other', heartbeatAt: NOW - 5_000 }, nowPlaying: null })
     await flushPromises()

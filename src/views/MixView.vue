@@ -227,7 +227,7 @@ watch(() => auth.isSignedIn, (on) => { if (!on) showSearch.value = false })
 .queue-tools { display: flex; gap: 0.25rem; }
 .mix-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1.5rem; }
 .mix-head .title { min-width: 0; overflow-wrap: anywhere; }
-.round-icon { color: var(--bulma-text-weak); text-decoration: none; border-radius: 9999px; width: 2.5rem; padding: 0; }
+.round-icon { color: var(--bulma-text-weak); text-decoration: none; border-radius: 9999px; width: 2.75rem; height: 2.75rem; padding: 0; }
 .round-icon .icon { font-size: 1.15rem; }
 .round-icon:hover { color: var(--bulma-text); background: var(--bulma-background); }
 .round-icon.is-on { color: var(--ms-on-brand); background: var(--ms-brand); border-color: var(--ms-ink); }

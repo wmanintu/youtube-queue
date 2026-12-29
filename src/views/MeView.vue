@@ -89,7 +89,7 @@ async function copy() {
           <button class="button is-info copy-link" type="button" @click="copy">{{ copied ? t('common.copied') : t('common.copy') }}</button>
         </div>
       </div>
-      <p v-if="!favorites.length" class="has-text-grey">{{ t('me.emptyBefore') }} <i class="bi bi-star" :aria-label="t('me.emptyStar')"></i> {{ t('me.emptyAfter') }}</p>
+      <p v-if="!favorites.length" class="has-text-grey">{{ t('me.emptyBefore') }} <i class="bi bi-star" role="img" :aria-label="t('me.emptyStar')"></i> {{ t('me.emptyAfter') }}</p>
       <ul class="fav-list">
         <li v-for="f in favorites" :key="f.videoId" class="media fav-row">
           <figure v-if="f.thumbnail" class="media-left"><p class="image is-64x64"><img :src="f.thumbnail" alt="" /></p></figure>

@@ -6,7 +6,7 @@ import {
   updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
-import { isOverdue, isSpeakerOnline, sortQueue, toMillis } from '../lib/queue.js'
+import { isOverdue, isSpeakerOnline, skipIgnored, sortQueue, toMillis } from '../lib/queue.js'
 import { getDeviceId as getDeviceIdFrom } from '../lib/speakerLogic.js'
 
 export {
@@ -35,14 +35,15 @@ export function getDeviceId() {
 // nowMs should be server time (Date.now() + offset); the rules have the final word.
 // stuckDeviceId: a device whose live claim may be taken anyway, because it left the
 // queue standing still (closed without giving the claim up). Only while nothing is
-// playing or the song is long over, and only if that device still holds the claim.
+// playing, the song is long over or a skip was ignored, and only if that device still holds the claim.
 export async function claimSpeaker(groupId, uid, deviceId, { nowMs = Date.now(), stuckDeviceId = null } = {}) {
   const ref = groupRef(groupId)
   const snap = await getDoc(ref)
   const sp = snap.exists() ? snap.data().speaker : null
   if (sp && sp.deviceId !== deviceId && isSpeakerOnline(sp, nowMs)) {
     const np = snap.data().nowPlaying ?? null
-    if (sp.deviceId !== stuckDeviceId || (np && !isOverdue(np, nowMs))) return 'busy'
+    const stuck = !np || isOverdue(np, nowMs) || skipIgnored(snap.data(), nowMs)
+    if (sp.deviceId !== stuckDeviceId || !stuck) return 'busy'
   }
   try {
     await updateDoc(ref, { speaker: { uid, deviceId, heartbeatAt: serverTimestamp() } })

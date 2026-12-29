@@ -107,7 +107,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 .share-open:hover { color: var(--bulma-text); }
 .share-open.is-compact { width: 2.5rem; padding: 0; border-radius: 9999px; }
 .share-card { max-width: 380px; width: calc(100% - 2rem); }
-.share-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-title { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qr-box { display: flex; align-items: center; justify-content: center; min-height: 240px; }
 .qr-image { width: 240px; height: 240px; image-rendering: pixelated; }
 .qr-loading { width: 240px; height: 240px; background: var(--bulma-scheme-main-ter); }

@@ -60,6 +60,21 @@ export function isOverdue(nowPlaying, nowMs) {
   return (nowMs - toMillis(nowPlaying.startedAt)) / 1000 > (nowPlaying.durationSec || 0) + OVERDUE_SEC
 }
 
+// Someone asked to skip this play of the current song (made after it started).
+// `group` needs nowPlaying and skipRequest.
+export function skipAsked(group) {
+  const np = group?.nowPlaying
+  const req = group?.skipRequest
+  if (!np || !req || req.videoId !== np.videoId || req.at == null || np.startedAt == null) return false
+  return toMillis(req.at) >= toMillis(np.startedAt)
+}
+// ...and the page keeping the room going hasn't done it in this long (a live one
+// takes about a second). claimOk() in firestore.rules allows it a second earlier.
+export const SKIP_STUCK_MS = 3_000
+export function skipIgnored(group, nowMs) {
+  return skipAsked(group) && nowMs - toMillis(group.skipRequest.at) >= SKIP_STUCK_MS
+}
+
 // What a viewer should show as "Now playing" (or null). While a page is keeping
 // the room going (live speaker claim) it is the current song. Without one (the
 // page that kept it going just closed or left, or its heartbeat is late) the

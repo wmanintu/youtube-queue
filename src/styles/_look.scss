@@ -112,11 +112,11 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
 .buttons.has-addons .button { border-radius: 0; padding-inline: 0.8em; }
 
 // ---- Fields, tags, bars ----
-.input, .select select {
+.input, .input.is-small, .select select {
   border-radius: 0; border: 1px solid var(--ms-ink); box-shadow: none;
   background: var(--ms-raised); color: var(--ms-ink);
   &::placeholder { color: var(--ms-muted); opacity: 1; }
-  &:focus { outline: 2px solid var(--ms-ink); outline-offset: 1px; box-shadow: none; }
+  &:focus { outline: 2px solid var(--ms-ink); outline-offset: -2px; border-color: var(--ms-ink); box-shadow: none; }
 }
 .select:not(.is-multiple):not(.is-loading)::after { border-color: var(--ms-ink); }
 .field.has-addons .button { border-radius: 0; height: 100%; }

@@ -116,6 +116,28 @@ describe('claimSpeaker', () => {
         })).rejects.toMatchObject({ code: 'permission-denied' })
       }
     })
+    it('is taken over mid-song only when a skip of this play was ignored', async () => {
+      const db = asUser('alice')
+      const raw = () => updateDoc(doc(db, `groups/${G}`), {
+        speaker: { uid: 'alice', deviceId: 'dev-alice', heartbeatAt: serverTimestamp() },
+      })
+      const withSkip = async (req) => {
+        await seedGroup(bob(), playingFor(50_000))
+        await seed(env, (d) => updateDoc(doc(d, `groups/${G}`), { skipRequest: { byUid: 'u1', ...req } }))
+      }
+      for (const req of [
+        { videoId: A, at: ago(0) }, // only just asked
+        { videoId: B, at: ago(10_000) }, // another song
+        { videoId: A, at: ago(60_000) }, // an earlier play of it
+      ]) {
+        await withSkip(req)
+        expect(await take()).toBe('busy')
+        await expect(raw()).rejects.toMatchObject({ code: 'permission-denied' })
+      }
+      await withSkip({ videoId: A, at: ago(10_000) })
+      expect(await take()).toBe('claimed')
+      expect(await advance(G, (await read(`groups/${G}`)).nowPlaying, { skipped: true })).toBeNull()
+    })
     it('is not taken from a device that only just took over', async () => {
       await seedGroup(bob())
       asUser('alice')
