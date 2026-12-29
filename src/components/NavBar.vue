@@ -131,13 +131,15 @@ async function signOutAndClose() {
       </div>
     </div>
   </nav>
-  <div v-if="auth.error" class="notification is-warning is-light m-3 auth-error">
+  <div v-if="auth.error" class="notification is-warning is-light m-3 auth-error" role="alert">
     <button class="delete" :aria-label="t('nav.dismiss')" @click="auth.clearError()"></button>
     {{ auth.error }}
   </div>
 </template>
 
 <style scoped>
+/* Follows the scroll: sign-in can start anywhere on a page. */
+.auth-error { position: sticky; top: 0.75rem; z-index: 35; }
 .navbar-burger {
   background: none;
   border: none;

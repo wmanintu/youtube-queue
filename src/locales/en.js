@@ -42,6 +42,11 @@ export default {
   'group.queued': '{n} queued',
 
   // Common
+  'notFound.title': 'Nothing here',
+  'notFound.text': "This page doesn't exist. The link may be old or mistyped.",
+  'notFound.home': 'See all music spaces',
+  'load.slow': "This is taking longer than it should. Check your connection, then reload the page.",
+  'load.reload': 'Reload',
   'common.loading': 'Loading…',
   'common.cancel': 'Cancel',
   'common.close': 'close',

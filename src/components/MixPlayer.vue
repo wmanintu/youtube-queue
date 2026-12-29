@@ -24,6 +24,8 @@ const host = ref(null)
 const ready = ref(false)
 const waiting = ref(true) // nothing playing (or it already ended)
 const failed = ref('')
+// While the player is still loading, a song in the room is not "nothing playing".
+const idle = computed(() => waiting.value && (ready.value || !props.nowPlaying))
 const muted = ref(false) // what the player reports
 const wantMuted = ref(readStored(MUTED_KEY) === '1') // the person's own choice, kept on this device
 const volume = ref(readVolume())
@@ -68,6 +70,7 @@ function sync() {
     waiting.value = true
     if (loaded) {
       try { player.stopVideo() } catch { /* ignore */ }
+      failed.value = '' // it was about the song that's gone
     }
     loaded = null
     return
@@ -188,9 +191,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mix-player mb-4">
-    <div class="player-frame" :class="{ 'is-idle': waiting }">
+    <div class="player-frame" :class="{ 'is-idle': idle }">
       <div ref="host"></div>
-      <div v-if="waiting" class="player-idle">
+      <div v-if="idle" class="player-idle">
         <p class="idle-note"><i class="bi bi-music-note-beamed idle-icon" aria-hidden="true"></i><br />{{ t('player.idle1') }}<br />{{ t('player.idle2') }}</p>
       </div>
       <button v-else-if="blocked" class="button is-primary is-medium sound-on" type="button" @click="soundOn">

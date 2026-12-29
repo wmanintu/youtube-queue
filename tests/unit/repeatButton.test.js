@@ -24,32 +24,41 @@ describe('RepeatButton', () => {
   it('signed in: a simple on/off for the whole room', async () => {
     useAuthStore().user = { uid: 'u1' }
     let w = mountBtn('off')
-    await w.trigger('click'); await flushPromises()
+    await w.find('button').trigger('click'); await flushPromises()
     expect(setRepeat).toHaveBeenLastCalledWith('eng', true)
     w = mountBtn('one')
-    await w.trigger('click'); await flushPromises()
+    await w.find('button').trigger('click'); await flushPromises()
     expect(setRepeat).toHaveBeenLastCalledWith('eng', false)
   })
 
   it('shows on (green, repeat-1 icon) or off; an older "all" setting counts as on', () => {
     useAuthStore().user = { uid: 'u1' }
     const off = mountBtn('off')
-    expect(off.classes()).not.toContain('is-on')
-    expect(off.attributes('aria-pressed')).toBe('false')
+    expect(off.find('button').classes()).not.toContain('is-on')
+    expect(off.find('button').attributes('aria-pressed')).toBe('false')
     expect(off.find('i').classes()).toContain('bi-repeat')
     expect(off.text()).toBe('Repeat')
     const on = mountBtn('one')
-    expect(on.classes()).toContain('is-on')
-    expect(on.attributes('aria-pressed')).toBe('true')
+    expect(on.find('button').classes()).toContain('is-on')
+    expect(on.find('button').attributes('aria-pressed')).toBe('true')
     expect(on.find('i').classes()).toContain('bi-repeat-1')
-    expect(mountBtn('all').classes()).toContain('is-on')
+    expect(mountBtn('all').find('button').classes()).toContain('is-on')
   })
 
   it('signed out: shows the setting but cannot change it', async () => {
     const w = mountBtn('one')
-    expect(w.attributes('disabled')).toBeDefined()
-    expect(w.attributes('title')).toContain('Sign in to change it')
-    await w.trigger('click')
+    expect(w.find('button').attributes('disabled')).toBeDefined()
+    expect(w.find('button').attributes('title')).toContain('Sign in to change it')
+    await w.find('button').trigger('click')
     expect(setRepeat).not.toHaveBeenCalled()
+  })
+
+  it('a failed change says so on the page, not only on hover', async () => {
+    useAuthStore().user = { uid: 'u1' }
+    setRepeat.mockRejectedValueOnce(new Error('denied'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const w = mountBtn('off')
+    await w.find('button').trigger('click'); await flushPromises()
+    expect(w.find('[role="alert"]').text()).toBe("Couldn't change repeat.")
   })
 })

@@ -3,6 +3,7 @@ import HomeView from './views/HomeView.vue'
 import MixView from './views/MixView.vue'
 import MeView from './views/MeView.vue'
 import DiscoverView from './views/DiscoverView.vue'
+import NotFoundView from './views/NotFoundView.vue'
 import UserFavoritesView from './views/UserFavoritesView.vue'
 
 export const routes = [
@@ -15,6 +16,7 @@ export const routes = [
   { path: '/me', name: 'me', component: MeView },
   { path: '/discover', name: 'discover', component: DiscoverView },
   { path: '/u/:uid', name: 'user-favorites', component: UserFavoritesView },
+  { path: '/:rest(.*)*', name: 'not-found', component: NotFoundView },
 ]
 
 export default createRouter({

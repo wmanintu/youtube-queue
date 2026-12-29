@@ -96,7 +96,7 @@ async function submit() {
       <button v-if="auth.isSignedIn" class="button is-primary new-group" type="button" @click="openModal"><span class="icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span><span>{{ t('home.new') }}</span></button>
     </div>
 
-    <SkeletonRows v-if="!loaded" class="home-list" />
+    <SkeletonRows v-if="!loaded" reload class="home-list" />
     <ul v-if="groups.length" class="group-list home-list">
       <GroupCard v-for="g in groups" :key="g.id" :group="g" />
     </ul>

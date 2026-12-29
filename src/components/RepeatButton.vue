@@ -41,16 +41,18 @@ async function toggle() {
     type="button"
     :aria-label="t('repeat.aria')"
     :aria-pressed="on"
-    :title="error || title"
+    :title="title"
     :disabled="!auth.isSignedIn || busy"
     @click="toggle"
   >
     <span class="icon" aria-hidden="true"><i class="bi" :class="on ? 'bi-repeat-1' : 'bi-repeat'"></i></span>
     <span class="repeat-label">{{ t('repeat.label') }}</span>
   </button>
+  <p v-if="error" class="help is-danger repeat-error" role="alert">{{ error }}</p>
 </template>
 
 <style scoped>
+.repeat-error { order: 1; flex-basis: 100%; margin: 0; } /* its own line under the buttons */
 .repeat-toggle { color: var(--bulma-text-weak); text-decoration: none; }
 .repeat-toggle.is-on { color: var(--bulma-success, #48c78e); }
 .repeat-toggle[disabled] { opacity: 0.7; }

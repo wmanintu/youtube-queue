@@ -38,7 +38,7 @@ export function parseYouTubeId(input) {
     id = segments[0]
   } else if (host === 'youtube.com' || host.endsWith('.youtube.com')) {
     if (url.searchParams.has('v')) id = url.searchParams.get('v')
-    else if (['shorts', 'embed'].includes(segments[0])) id = segments[1]
+    else if (['shorts', 'embed', 'live'].includes(segments[0])) id = segments[1]
   }
   return id && ID_RE.test(id) ? id : null
 }

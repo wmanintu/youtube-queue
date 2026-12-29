@@ -18,14 +18,23 @@ function toGroup(d) {
   }
 }
 
+// With no connection Firestore answers "nothing" from this device's copy. That only
+// means it doesn't know yet, so it isn't passed on: the page keeps waiting instead of
+// saying there are no spaces. (includeMetadataChanges: the server's own "nothing" still comes.)
+const LIVE = { includeMetadataChanges: true }
+const unknown = (snap) => snap.empty && !!snap.metadata?.fromCache
+const onFail = (e) => console.error("couldn't load music spaces", e)
+
 export function watchGroups(cb) {
-  return onSnapshot(query(collection(db, 'groups'), orderBy('name')), (snap) => cb(snap.docs.map(toGroup)))
+  return onSnapshot(query(collection(db, 'groups'), orderBy('name')), LIVE, (snap) => {
+    if (!unknown(snap)) cb(snap.docs.map(toGroup))
+  }, onFail)
 }
 
 export function watchGroupBySlug(slug, cb) {
-  return onSnapshot(query(collection(db, 'groups'), where('slug', '==', slug), limit(1)), (snap) =>
-    cb(snap.empty ? null : toGroup(snap.docs[0])),
-  )
+  return onSnapshot(query(collection(db, 'groups'), where('slug', '==', slug), limit(1)), LIVE, (snap) => {
+    if (!unknown(snap)) cb(snap.empty ? null : toGroup(snap.docs[0]))
+  }, onFail)
 }
 
 // Repeat for the whole room (signed in): on = the current song plays again

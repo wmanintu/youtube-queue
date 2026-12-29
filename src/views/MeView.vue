@@ -15,6 +15,7 @@ const favorites = ref([])
 const isPublic = ref(false)
 const error = ref('')
 const copied = ref(false)
+let copiedTimer = null
 const shareInput = ref(null)
 const groups = ref([])
 let unsubs = []
@@ -39,6 +40,7 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => {
+  clearTimeout(copiedTimer)
   stop()
   unsubGroups()
 })
@@ -65,6 +67,8 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(shareLink.value)
     copied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => (copied.value = false), 2000)
   } catch {
     shareInput.value?.select()
   }

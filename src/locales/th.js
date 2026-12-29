@@ -39,6 +39,11 @@ export default {
   'group.quiet': 'ยังไม่มีเพลงเล่นอยู่',
   'group.queued': 'ในคิว {n} เพลง',
 
+  'notFound.title': 'ไม่มีหน้านี้',
+  'notFound.text': 'ไม่พบหน้านี้ ลิงก์อาจเก่าหรือพิมพ์ผิด',
+  'notFound.home': 'ดูห้องเพลงทั้งหมด',
+  'load.slow': 'ใช้เวลานานกว่าปกติ ตรวจสอบการเชื่อมต่อ แล้วโหลดหน้านี้ใหม่',
+  'load.reload': 'โหลดใหม่',
   'common.loading': 'กำลังโหลด…',
   'common.cancel': 'ยกเลิก',
   'common.close': 'ปิด',

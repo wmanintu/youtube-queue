@@ -35,16 +35,18 @@ async function skip() {
     class="button is-ghost skip-button"
     type="button"
     :aria-label="t('skip.aria')"
-    :title="error || (asked ? t('skip.skipping') : t('skip.title'))"
+    :title="asked ? t('skip.skipping') : t('skip.title')"
     :disabled="!nowPlaying || !!asked"
     @click="skip"
   >
     <span class="icon" aria-hidden="true"><i class="bi bi-skip-forward-fill"></i></span>
     <span class="skip-label">{{ asked ? t('skip.skipping') : t('skip.label') }}</span>
   </button>
+  <p v-if="error" class="help is-danger skip-error" role="alert">{{ error }}</p>
 </template>
 
 <style scoped>
+.skip-error { order: 1; flex-basis: 100%; margin: 0; } /* its own line under the buttons */
 .skip-button { color: var(--bulma-text-weak); text-decoration: none; }
 .skip-button:hover:not([disabled]) { color: var(--bulma-text); }
 .skip-label { margin-left: 0.15rem; font-weight: 600; }

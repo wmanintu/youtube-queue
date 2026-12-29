@@ -63,6 +63,13 @@ describe('MixPlayer', () => {
     expect(h.player.loadVideoById).not.toHaveBeenCalled()
   })
 
+  it('while the player is still loading, a playing song never reads as "Nothing playing"', async () => {
+    const w = mount(MixPlayer, { props: { nowPlaying: song() } })
+    expect(w.find('.player-idle').exists()).toBe(false)
+    await w.setProps({ nowPlaying: null })
+    expect(w.find('.player-idle').exists()).toBe(true)
+  })
+
   it('a just-started song (server time pending) starts from 0 and is not reloaded when the time arrives', async () => {
     const w = await mountPlayer(song({ startedAt: null }))
     expect(h.player.loadVideoById).toHaveBeenCalledWith({ videoId: 'vvvvvvvvvvv', startSeconds: 0 })

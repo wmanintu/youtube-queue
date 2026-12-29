@@ -23,18 +23,18 @@ describe('SkipButton', () => {
     useAuthStore().user = { uid: 'u1' }
     const w = mountBtn()
     expect(w.find('i').classes()).toContain('bi-skip-forward-fill')
-    await w.trigger('click'); await flushPromises()
+    await w.find('button').trigger('click'); await flushPromises()
     expect(requestSkip).toHaveBeenCalledWith('eng', 'vvvvvvvvvvv', 'u1')
     expect(w.text()).toContain('Skipping…')
-    expect(w.attributes('disabled')).toBeDefined()
+    expect(w.find('button').attributes('disabled')).toBeDefined()
     await w.setProps({ nowPlaying: { videoId: 'nnnnnnnnnnn' } })
     expect(w.text()).toBe('Skip')
-    expect(w.attributes('disabled')).toBeUndefined()
+    expect(w.find('button').attributes('disabled')).toBeUndefined()
   })
 
   it('nothing playing: disabled; signed out: not shown', () => {
     useAuthStore().user = { uid: 'u1' }
-    expect(mountBtn(null).attributes('disabled')).toBeDefined()
+    expect(mountBtn(null).find('button').attributes('disabled')).toBeDefined()
     useAuthStore().user = null
     expect(mountBtn().find('button').exists()).toBe(false)
   })
@@ -44,8 +44,8 @@ describe('SkipButton', () => {
     requestSkip.mockRejectedValueOnce(new Error('denied'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const w = mountBtn()
-    await w.trigger('click'); await flushPromises()
-    expect(w.attributes('title')).toBe("Couldn't skip. Try again.")
-    expect(w.attributes('disabled')).toBeUndefined()
+    await w.find('button').trigger('click'); await flushPromises()
+    expect(w.find('[role="alert"]').text()).toBe("Couldn't skip. Try again.")
+    expect(w.find('button').attributes('disabled')).toBeUndefined()
   })
 })

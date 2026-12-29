@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { watchGroupBySlug } from '../services/groups.js'
 import { moveSong, removeSong, watchQueue } from '../services/queue.js'
@@ -28,6 +28,7 @@ const loaded = ref(false)
 const songs = ref([])
 const showSearch = ref(false) // phones: the search box opens from an icon
 const offsetMs = ref(0)
+const opError = ref('') // why the last move or remove failed
 const nowTick = ref(Date.now())
 let unsubOffset = null
 let tickTimer = null
@@ -53,6 +54,7 @@ watch(
     if (unsubGroup) unsubGroup()
     stopGroupData()
     showSearch.value = false
+    opError.value = ''
     group.value = null
     loaded.value = false
     unsubGroup = watchGroupBySlug(slug, (g) => {
@@ -82,7 +84,6 @@ onBeforeUnmount(() => {
 // ---- Reorder / remove (signed in) ----
 // Changes show at once (Firestore applies them here first, and takes them back if
 // the server refuses), so the buttons never wait for the server.
-const opError = ref('')
 async function run(op) {
   opError.value = ''
   try {
@@ -178,10 +179,11 @@ watch(() => auth.isSignedIn, (on) => {
 
 <template>
   <section class="section mix-view">
-    <SkeletonRows v-if="!loaded" />
+    <SkeletonRows v-if="!loaded" :key="route.params.slug" reload />
     <div v-else-if="!group" class="mix-missing">
       <h1 class="title">{{ t('mix.notFound') }}</h1>
       <p>{{ t('mix.notFoundText', { slug: route.params.slug }) }}</p>
+      <RouterLink class="button is-primary mt-5" to="/">{{ t('notFound.home') }}</RouterLink>
     </div>
     <template v-else>
       <div class="mix-head">

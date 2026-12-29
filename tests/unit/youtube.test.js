@@ -10,6 +10,7 @@ describe('parseYouTubeId', () => {
     `https://m.youtube.com/watch?v=${ID}`,
     `https://youtu.be/${ID}?si=abc`,
     `https://www.youtube.com/shorts/${ID}/`,
+    `https://www.youtube.com/live/${ID}?si=x`,
     `https://music.youtube.com/watch?v=${ID}&feature=share`,
     `  ${ID}  `,
   ])('parses %s', s => expect(parseYouTubeId(s)).toBe(ID))
