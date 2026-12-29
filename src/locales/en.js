@@ -231,6 +231,7 @@ export default {
   // Footer
   'footer.openSource': 'Open source under the',
   'footer.mit': 'MIT License',
+  'footer.source': 'See the code on GitHub',
   'footer.builtWith': 'Built with',
   'footer.and': 'and',
   'footer.licenseTitle': '{name} ({license} license)',

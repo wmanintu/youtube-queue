@@ -219,6 +219,7 @@ export default {
 
   'footer.openSource': 'โอเพนซอร์สภายใต้',
   'footer.mit': 'สัญญาอนุญาต MIT',
+  'footer.source': 'ดูโค้ดบน GitHub',
   'footer.builtWith': 'สร้างด้วย',
   'footer.and': 'และ',
   'footer.licenseTitle': '{name} (สัญญาอนุญาต {license})',

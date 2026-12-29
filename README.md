@@ -1,5 +1,28 @@
 # Music Space
 
+**One room, one queue, every screen in sync.** Anyone in the room adds songs, and every phone, laptop and TV with the page open plays the same video at the same moment.
+
+**[Open the live app](https://tidal-horizon-233700.firebaseapp.com/)**. No sign-in needed to watch and listen.
+
+![A room on a wide screen: the video, what is playing now, the queue and the song search](docs/images/room.png)
+
+| Home | In the dark | On a phone |
+| --- | --- | --- |
+| ![The list of music spaces](docs/images/home.png) | ![The same room in the dark theme](docs/images/room-dark.png) | <img src="docs/images/phone.png" alt="The room on a phone" width="220"> |
+
+_The songs and artwork in these pictures are made up._
+
+This is a side project made for fun. The parts I'd point to:
+
+- **There is no server.** The open pages choose one of themselves to keep the queue moving, and another takes over if that one closes or crashes. See [`useMixDriver.js`](src/composables/useMixDriver.js) and [`speaker.js`](src/services/speaker.js).
+- **Playback in sync.** Every device works out the position from one shared start time and the server's clock, and corrects itself when it drifts more than 3 seconds.
+- **The database enforces the rules, not the page.** Who can add, move, skip, remove or take over is checked in [`firestore.rules`](firestore.rules), with [its own tests](tests/rules) against the Firebase emulator.
+- **Looked after in the small things.** English and Thai, light and dark, phone to wide screen, keyboard and screen-reader labels.
+
+Built with Vue 3, Pinia, Vite, Bulma and Firebase.
+
+## What it does
+
 A shared music queue for each group in your office. Each group's mix page plays the music video (YouTube only), with sound and in sync, on every device that has it open; anyone can open it to watch, listen and see what is queued. Songs play first in, first out until the queue is empty. Signed-in people add songs, move them up or down the queue, remove them, and save favorites (public or private). Built with Vue 3, Bulma and Firebase (no server code).
 
 ## Prerequisites

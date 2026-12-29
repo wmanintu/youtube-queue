@@ -26,6 +26,7 @@ const credits = [
         · © {{ year }} Wut Manintu ·
         {{ t('footer.openSource') }}
         <a href="https://opensource.org/license/mit" target="_blank" rel="noopener noreferrer">{{ t('footer.mit') }}</a>
+        · <a class="footer-source" href="https://github.com/wmanintu/youtube-queue" target="_blank" rel="noopener noreferrer">{{ t('footer.source') }}</a>
       </p>
       <p class="footer-credits">
         {{ t('footer.builtWith') }}
