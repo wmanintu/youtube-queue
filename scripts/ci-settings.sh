@@ -8,14 +8,22 @@ if [ -z "${PRODUCTION_ENV:-}" ]; then
   echo "ready=false" >> "$GITHUB_OUTPUT"
   exit 0
 fi
-printf '%s\n' "$PRODUCTION_ENV" | tr -d '\r' > .env
+# Tidy what copying can add: Windows line ends, an invisible first character, "export ", spaces around "=".
+printf '%s\n' "$PRODUCTION_ENV" | tr -d '\r' |
+  sed -E $'1s/^\xEF\xBB\xBF//; s/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*/\\2=/' > .env
 
-value() { sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -1 | sed -E "s/[[:space:]]+$//; s/^[\"'](.*)[\"']$/\1/"; }
+value() { sed -nE "s/^$1=//p" .env | tail -1 | sed -E "s/[[:space:]]+$//; s/^[\"'](.*)[\"']$/\1/"; }
 fail() { echo "::error::PRODUCTION_ENV: $1"; exit 1; }
 
-for name in VITE_FB_API_KEY VITE_FB_AUTH_DOMAIN VITE_FB_DATABASE_URL VITE_FB_APP_ID VITE_YT_API_KEY; do
-  [ -n "$(value $name)" ] || fail "$name is missing."
+missing=()
+for name in VITE_FB_PROJECT_ID VITE_FB_API_KEY VITE_FB_AUTH_DOMAIN VITE_FB_DATABASE_URL VITE_FB_APP_ID VITE_YT_API_KEY; do
+  [ -n "$(value $name)" ] || missing+=("$name")
 done
+if [ ${#missing[@]} -gt 0 ]; then
+  # Names only, never values.
+  found="$(sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)=.+/\1/p' .env | paste -sd' ' -)"
+  fail "missing or empty: ${missing[*]}. Names found with a value: ${found:-none}. Each line must look like NAME=value."
+fi
 [ "$(value VITE_FB_PROJECT_ID)" = "$PROJECT" ] || fail "VITE_FB_PROJECT_ID must be $PROJECT."
 [ "$(value VITE_USE_EMULATORS)" != "true" ] || fail "VITE_USE_EMULATORS must be false for the live site."
 
