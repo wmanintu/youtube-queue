@@ -232,7 +232,7 @@ watch(() => auth.isSignedIn, (on) => {
             <div class="queue-tools">
               <button v-if="offerSignIn && !wide" class="button is-small is-primary sign-in-add" type="button" @click="signInToAdd">{{ t('signin.add') }}</button>
               <button v-if="auth.isSignedIn && !wide" class="button is-small search-toggle" :class="{ 'is-primary': !searching }" type="button"
-                :aria-expanded="searching" :title="searching ? t('mix.backToList') : t('mix.pasteLink')" @click="toggleSearch">
+                :aria-expanded="searching" :title="searching ? t('mix.backToList') : t('mix.addSong')" @click="toggleSearch">
                 <span class="icon" aria-hidden="true"><i class="bi" :class="searching ? 'bi-x-lg' : 'bi-plus-lg'"></i></span><span>{{ searching ? t('common.close') : t('mix.addSong') }}</span>
               </button>
               <button class="button is-ghost round-icon history-toggle" :class="{ 'is-on': showHistory && !searching }" type="button"

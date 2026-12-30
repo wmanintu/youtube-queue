@@ -11,11 +11,14 @@ vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi
 vi.mock('../../src/services/queue.js', () => ({ addSong: vi.fn() }))
 vi.mock('../../src/lib/youtubePlayer.js', () => ({ findVideo: vi.fn() }))
 
+vi.mock('../../src/lib/youtubeSearch.js', async (real) => ({ ...(await real()), canSearch: vi.fn(() => true), searchVideos: vi.fn() }))
+
 import AddSongPanel from '../../src/components/AddSongPanel.vue'
 import { useAuthStore } from '../../src/stores/auth.js'
 import { addSong } from '../../src/services/queue.js'
 import { REJECT_COPY } from '../../src/lib/youtube.js'
 import { findVideo } from '../../src/lib/youtubePlayer.js'
+import { canSearch, searchVideos, SearchError } from '../../src/lib/youtubeSearch.js'
 
 const vid = (id, extra = {}) => ({
   videoId: id, title: `Title ${id}`, channelTitle: 'Chan', thumbnail: `https://i.ytimg.com/vi/${id}/mq.jpg`,
@@ -46,7 +49,6 @@ describe('AddSongPanel', () => {
   it('a pasted link shows its song; + queues it and empties the box for the next one', async () => {
     findVideo.mockResolvedValue(vid(A)); addSong.mockResolvedValue()
     const w = mountPanel()
-    expect(w.find('.link-hint a').attributes('href')).toBe('https://www.youtube.com/')
     await paste(w, `https://www.youtube.com/watch?v=${A}&t=30s`)
     expect(findVideo).toHaveBeenCalledWith(A)
     expect(w.text()).toContain(`Title ${A}`); expect(w.text()).toContain('Chan · 3:20')
@@ -65,13 +67,69 @@ describe('AddSongPanel', () => {
     expect(findVideo).toHaveBeenCalledTimes(1)
   })
 
-  it('words are not searched: Enter explains that it takes a link', async () => {
+  it('words are searched on Enter only; several found songs can be added', async () => {
+    searchVideos.mockResolvedValue([vid(A), vid(B, { durationSec: null })]); addSong.mockResolvedValue()
+    findVideo.mockResolvedValue(vid(B, { durationSec: 90 }))
     const w = mountPanel()
+    expect(w.find('.link-hint').exists()).toBe(false)
+    await paste(w, 'kanye west')
+    expect(searchVideos).not.toHaveBeenCalled()
+    expect(w.find('.search-button').attributes('aria-label')).toBe('Search')
+    await enter(w)
+    expect(searchVideos).toHaveBeenCalledWith('kanye west')
+    const plus = w.findAll('button.add-button')
+    expect(plus).toHaveLength(2)
+    await plus[1].trigger('click'); await flushPromises()
+    expect(addSong).toHaveBeenLastCalledWith('g1', expect.objectContaining({ videoId: B, durationSec: 90 }), expect.anything())
+    expect(w.findAll('.result-row')).toHaveLength(2)
+    expect(input(w).element.value).toBe('kanye west')
+    await plus[0].trigger('click'); await flushPromises()
+    expect(addSong).toHaveBeenCalledTimes(2)
+  })
+
+  it('a found song that turns out too long says so instead of being added', async () => {
+    searchVideos.mockResolvedValue([vid(B, { durationSec: null })])
+    findVideo.mockResolvedValue(vid(B, { durationSec: 1200 }))
+    const w = mountPanel()
+    await paste(w, 'long mix'); await enter(w)
+    await w.find('button.add-button').trigger('click'); await flushPromises()
+    expect(addSong).not.toHaveBeenCalled()
+    expect(w.find('.reject-reason').text()).toBe(REJECT_COPY.too_long)
+  })
+
+  it.each([['quota', 'used up its free allowance'], ['refused', "isn't working"], ['unreachable', "Couldn't reach YouTube"]])(
+    'search %s: says so, offers YouTube itself, and a link still works', async (reason, copy) => {
+      vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+      searchVideos.mockRejectedValueOnce(new SearchError(reason, 'x')); findVideo.mockResolvedValue(vid(A))
+      const w = mountPanel()
+      await paste(w, 'a & b'); await enter(w)
+      expect(w.find('.add-error').text()).toContain(copy)
+      expect(w.find('.search-on-youtube').attributes('href')).toBe('https://www.youtube.com/results?search_query=a%20%26%20b')
+      await paste(w, link(A))
+      expect(w.find('.add-error').exists()).toBe(false)
+      expect(w.find('button.add-button').exists()).toBe(true)
+    })
+
+  it('nothing found says so; other links are not searched', async () => {
+    searchVideos.mockResolvedValue([])
+    const w = mountPanel()
+    await paste(w, 'zzz'); await enter(w)
+    expect(w.text()).toContain('No songs found.')
+    await paste(w, 'https://example.com/song'); await enter(w)
+    expect(w.text()).toContain("isn't a link to a YouTube video")
+    expect(searchVideos).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a key words are not searched: Enter explains that it takes a link', async () => {
+    canSearch.mockReturnValueOnce(false)
+    const w = mountPanel()
+    expect(w.find('.link-hint a').attributes('href')).toBe('https://www.youtube.com/')
     await paste(w, 'nightcore12')
     expect(w.find('.add-error').exists()).toBe(false) // quiet while typing
     await enter(w)
     expect(w.find('.add-error').text()).toContain("isn't a link to a YouTube video")
     expect(findVideo).not.toHaveBeenCalled()
+    expect(searchVideos).not.toHaveBeenCalled()
   })
 
   it('X and Esc empty the box', async () => {

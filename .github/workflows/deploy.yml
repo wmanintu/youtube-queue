@@ -55,6 +55,10 @@ jobs:
         with: { node-version: 24, cache: npm }
       - if: steps.settings.outputs.ready == 'true'
         run: npm ci && npm run build
+      - name: Check the YouTube key
+        if: steps.settings.outputs.ready == 'true'
+        continue-on-error: true
+        run: node scripts/check-youtube.mjs
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         if: steps.settings.outputs.ready == 'true'
         with:

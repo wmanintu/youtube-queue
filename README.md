@@ -4,7 +4,7 @@
 
 **[Open the live app](https://tidal-horizon-233700.firebaseapp.com/)**. No sign-in needed to watch and listen.
 
-![A room on a wide screen: the video, what is playing now, the queue and the box for a YouTube link](docs/images/room.png)
+![A room on a wide screen: the video, what is playing now, the queue and the box to add a song](docs/images/room.png)
 
 | Home | In the dark | On a phone |
 | --- | --- | --- |
@@ -46,7 +46,13 @@ npm install
 
 ## YouTube
 
-No API key and no quota. People add songs by pasting a YouTube link; the title and length come from YouTube's embedded player and the channel from its public oEmbed address.
+Pasting a YouTube link always works and needs no key: the title and length come from YouTube's embedded player and the channel from its public oEmbed address.
+
+**Search is optional.** To turn it on, enable **YouTube Data API v3** in Google Cloud Console, create an API key and put it in `VITE_YT_API_KEY`. The key ends up in the public site, so restrict it:
+- Application restriction: **Websites**, with only your site's addresses (for example `https://your-project.firebaseapp.com/*` and `https://your-project.web.app/*`).
+- API restriction: **YouTube Data API v3** only.
+
+The free allowance is about 100 searches a day for the whole site. When it runs out, the page says so, links to the same search on YouTube, and links keep working. Each deploy checks that the key works from the live site and is refused elsewhere.
 
 ## Configuration
 
@@ -54,7 +60,7 @@ No API key and no quota. People add songs by pasting a YouTube link; the title a
 cp .env.example .env
 ```
 
-The example file works as is with the local emulators (demo project `demo-office-mix`). For production, replace the `VITE_FB_*` values with the Firebase web app's config, optionally `VITE_ALLOWED_EMAIL_DOMAIN` (only a Google sign-in hint; the real restriction is `config/app` above), and set `VITE_USE_EMULATORS=false` (or remove it).
+The example file works as is with the local emulators (demo project `demo-office-mix`). For production, replace the `VITE_FB_*` values with the Firebase web app's config, optionally `VITE_YT_API_KEY` (search) and `VITE_ALLOWED_EMAIL_DOMAIN` (only a Google sign-in hint; the real restriction is `config/app` above), and set `VITE_USE_EMULATORS=false` (or remove it).
 
 ## Local development with emulators
 
@@ -128,7 +134,7 @@ This publishes Hosting, Firestore rules and indexes, and Realtime Database rules
 - **Repeat:** the **Repeat** button under the video is on or off for the whole room. On (green), the current video plays again each time it ends, until someone turns it off; off, the queue goes on. Anyone can see it; only signed-in people can change it. A song YouTube won't play is skipped, never repeated.
 - **Skip:** signed-in people can skip the song that's playing (**Skip** under the video, next to Repeat). It skips for the whole room, at once, and History marks it "skipped". A skipped song is never repeated.
 - **Copy title:** the copy icon right after the Now playing title copies the video's title (a tick shows when it worked).
-- **Room page layout:** the video, Now playing and a list under them. The list is **Up next**; the clock icon beside its heading switches it to the room's **History** (last 24 hours) and back. On a computer, signed-in people get a box for a YouTube link in its own column on the right; on phones the **Add a song** button next to the clock shows it in place of the list. Up next says how long the queue is and roughly when each song plays (not while Repeat is on). Removing a song takes two presses: ✕, then **Remove?**. The music never stops. There is no separate History page any more (old links open the room).
+- **Room page layout:** the video, Now playing and a list under them. The list is **Up next**; the clock icon beside its heading switches it to the room's **History** (last 24 hours) and back. On a computer, signed-in people get a box to search YouTube or paste a link in its own column on the right; on phones the **Add a song** button next to the clock shows it in place of the list. Up next says how long the queue is and roughly when each song plays (not while Repeat is on). Removing a song takes two presses: ✕, then **Remove?**. The music never stops. There is no separate History page any more (old links open the room).
 - **Music on the room page:** each room page shows the room's music video and plays it with sound, at the same spot on every device with the page open (no sign-in needed). It re-syncs if it drifts more than 3 s. The speaker/mute button and the volume slider under the video are per device and remembered. If the browser wants a tap before it plays sound, a **Tap for sound** button shows. Open another room and you hear that room instead.
 - **Discover** starts with a card per room: what it is playing now and its last 5 songs (24 h), each with **↺ Queue again** and ☆, plus **See all** for the room's full History.
 
