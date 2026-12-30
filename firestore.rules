@@ -24,6 +24,18 @@ service cloud.firestore {
       return request.auth != null
           && (request.auth.token.firebase.sign_in_provider == 'anonymous' || domainOk());
     }
+    // The site's owner (config/app.adminUid, set in the console) may also rename or delete any space.
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/config/app)
+          && cfg().get('adminUid', '') == request.auth.uid;
+    }
+    function ytThumb(s) {
+      return s is string && s.size() <= 500 && s.matches('^https://i[0-9]?[.]ytimg[.]com/.*');
+    }
+    // Optional text field: absent, or a string of at most n characters.
+    function textOk(d, f, n) {
+      return !(f in d) || (d[f] is string && d[f].size() <= n);
+    }
     function isSelf(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
@@ -144,9 +156,7 @@ service cloud.firestore {
           && d.title.size() <= 200
           && d.channelTitle is string
           && d.channelTitle.size() <= 200
-          && d.thumbnail is string
-          && d.thumbnail.size() <= 500
-          && d.thumbnail.matches('^https://i[0-9]?[.]ytimg[.]com/.*')
+          && ytThumb(d.thumbnail)
           && d.durationSec is int
           && d.durationSec > 0
           && d.durationSec <= 900
@@ -198,6 +208,32 @@ service cloud.firestore {
           && nowPlayingChangeOk(g);
     }
 
+    // May rename or delete this space: whoever made it, or the site's owner.
+    function managesSpace(space) {
+      return signedIn() && (space.get('createdBy', '') == request.auth.uid || isAdmin());
+    }
+    function spaceNameOk(n) {
+      return n is string && n.size() > 0 && n.size() <= 60;
+    }
+    function renameOk() {
+      return managesSpace(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && spaceNameOk(request.resource.data.name);
+    }
+    // History only gets the song that was really playing, with its own title and picture,
+    // in the same write that ends it (next song, nothing, or the same one again from the start).
+    // So a visitor whose page keeps the room going can't put their own text there.
+    function historyIsReal(g, d) {
+      let old = get(groupPath(g)).data.get('nowPlaying', null);
+      let now = getAfter(groupPath(g)).data.get('nowPlaying', null);
+      return old != null
+          && (now == null || (now != old && now.startedAt == request.time))
+          && d.videoId == old.videoId
+          && d.title == old.title
+          && d.thumbnail == old.thumbnail
+          && d.addedByName == old.addedByName;
+    }
+
     // ---- Queue helpers ----
     // The speaker takes a song out of the queue only to start playing it: the same
     // write sets nowPlaying to that video, starting now (see advance() in
@@ -214,14 +250,12 @@ service cloud.firestore {
     }
     // Groups: public read; signed-in create (at most one a minute: the same
     // write sets rateLimits/{uid}.lastGroupAt); updates are the speaker claim or
-    // speaker-only nowPlaying/heartbeat writes. No deletes.
+    // speaker-only nowPlaying/heartbeat writes. Its creator (or the site's owner) may rename or delete it.
     match /groups/{gid} {
       allow read: if true;
       allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['name', 'slug', 'createdBy', 'createdAt', 'nowPlaying', 'speaker'])
-          && request.resource.data.name is string
-          && request.resource.data.name.size() > 0
-          && request.resource.data.name.size() <= 60
+          && spaceNameOk(request.resource.data.name)
           && request.resource.data.slug is string
           && request.resource.data.slug.matches('^[a-z0-9-]{1,40}$')
           && request.resource.data.slug == gid
@@ -230,7 +264,8 @@ service cloud.firestore {
           && request.resource.data.nowPlaying == null
           && request.resource.data.speaker == null
           && rlAfter().get('lastGroupAt', null) == request.time;
-      allow update: if (speakerAuth() && (claimOk() || speakerUpdateOk(gid))) || repeatUpdateOk() || skipRequestOk();
+      allow update: if (speakerAuth() && (claimOk() || speakerUpdateOk(gid))) || repeatUpdateOk() || skipRequestOk() || renameOk();
+      allow delete: if managesSpace(resource.data);
 
       // Queue doc id = YouTube video id.
       match /queue/{vid} {
@@ -253,7 +288,7 @@ service cloud.firestore {
             && request.resource.data.pos is number;
         allow delete: if (signedIn()
                 && (resource.data.get('addedByUid', '') == request.auth.uid
-                    || get(groupPath(gid)).data.get('createdBy', '') == request.auth.uid))
+                    || managesSpace(get(groupPath(gid)).data)))
             || speakerStartsSong(gid, vid);
       }
 
@@ -261,22 +296,28 @@ service cloud.firestore {
         allow read: if true;
         allow create: if isSpeaker(gid)
             && request.resource.data.keys().hasOnly(['videoId', 'title', 'thumbnail', 'addedByName', 'playedAt', 'finalScore', 'skipped'])
-            && request.resource.data.videoId is string
-            && request.resource.data.title is string
-            && request.resource.data.thumbnail is string
-            && request.resource.data.addedByName is string
+            && historyIsReal(gid, request.resource.data)
             && request.resource.data.playedAt == request.time
             && (!('finalScore' in request.resource.data) || request.resource.data.finalScore is int)
             && request.resource.data.skipped is bool;
-        allow delete: if isSpeaker(gid);
+        // The page keeping the room going clears songs older than a day; deleting a space clears all.
+        allow delete: if (isSpeaker(gid) && request.time > resource.data.playedAt + duration.value(1, 'd'))
+            || managesSpace(get(groupPath(gid)).data);
       }
     }
 
     match /users/{uid} {
-      allow read: if resource.data.favoritesPublic == true || isSelf(uid);
+      // resource == null: "no such person" may be told apart from "private".
+      allow get: if resource == null || resource.data.favoritesPublic == true || isSelf(uid);
+      allow list: if resource.data.favoritesPublic == true;
       allow delete: if isSelf(uid) && signedIn();
       allow create, update: if isSelf(uid) && signedIn()
           && request.resource.data.keys().hasOnly(['displayName', 'photoURL', 'customPhoto', 'favoritesPublic', 'favoritesUpdatedAt'])
+          && textOk(request.resource.data, 'displayName', 200)
+          // Google's own account pictures only: this picture shows on Discover.
+          && (!('photoURL' in request.resource.data) || request.resource.data.photoURL == ''
+              || (textOk(request.resource.data, 'photoURL', 1000)
+                  && request.resource.data.photoURL.matches('^https://[a-z0-9-]+[.]googleusercontent[.]com/.*')))
           && (!('favoritesPublic' in request.resource.data) || request.resource.data.favoritesPublic is bool)
           // Own profile picture: a small image data URL (lib/avatar.js keeps it under 200,000 chars).
           && (!('customPhoto' in request.resource.data)
@@ -295,7 +336,10 @@ service cloud.firestore {
         allow delete: if isSelf(uid) && signedIn();
         allow create, update: if isSelf(uid) && signedIn()
             && request.resource.data.keys().hasOnly(['videoId', 'title', 'channelTitle', 'thumbnail', 'savedAt', 'fromGroupId'])
-            && request.resource.data.get('videoId', vid) == vid;
+            && request.resource.data.get('videoId', vid) == vid
+            && textOk(request.resource.data, 'title', 500)
+            && textOk(request.resource.data, 'channelTitle', 500)
+            && (!('thumbnail' in request.resource.data) || ytThumb(request.resource.data.thumbnail));
       }
     }
 

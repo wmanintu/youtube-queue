@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import AddToSpaceMenu from '../components/AddToSpaceMenu.vue'
 import { watchFavorites, watchProfile } from '../services/favorites.js'
@@ -14,9 +14,9 @@ const auth = useAuthStore()
 const profile = ref(null)
 const favorites = ref([])
 const favLoaded = ref(false)
-const status = ref('loading') // loading | ok | private
+const status = ref('loading') // loading | ok | private | missing
 const groups = ref([])
-usePageTitle(() => (status.value === 'ok' ? t('user.title', { name: profile.value?.displayName || t('common.someone') }) : ''))
+usePageTitle(() => (status.value === 'ok' ? t('user.title', { name: profile.value?.displayName || t('common.someone') }) : status.value === 'missing' ? t('user.missing') : ''))
 let unsubs = []
 const unsubGroups = watchGroups((g) => (groups.value = g))
 
@@ -32,9 +32,9 @@ watch(
     profile.value = null
     favorites.value = []
     favLoaded.value = false
-    const priv = () => { status.value = 'private' }
+    const priv = () => { if (status.value !== 'missing') status.value = 'private' }
     unsubs.push(watchProfile(uid, (p) => {
-      if (!p) return priv()
+      if (!p) return (status.value = 'missing')
       profile.value = p
       status.value = 'ok'
     }, priv))
@@ -56,6 +56,11 @@ onBeforeUnmount(() => {
   <section class="section">
     <SkeletonRows v-if="status === 'loading'" reload />
     <div v-else-if="status === 'private'" class="notification is-light private-note fade-in">{{ t('user.private') }}</div>
+    <div v-else-if="status === 'missing'" class="fade-in user-missing">
+      <h1 class="title">{{ t('user.missing') }}</h1>
+      <p>{{ t('user.missingText') }}</p>
+      <RouterLink class="button is-primary mt-5" to="/discover">{{ t('nav.discover') }}</RouterLink>
+    </div>
     <template v-else>
       <h1 class="title fade-in">{{ t('user.title', { name: profile?.displayName || t('common.someone') }) }}</h1>
       <SkeletonRows v-if="!favLoaded" />

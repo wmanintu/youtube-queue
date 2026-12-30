@@ -15,6 +15,7 @@ export {
 
 export const HEARTBEAT_MS = 30_000
 const HISTORY_MS = 24 * 60 * 60 * 1000
+const CLOCK_SLACK_MS = 10 * 60 * 1000 // the rules go by the server's clock, not this device's
 const BATCH_MAX = 500
 
 const groupRef = (g) => doc(db, 'groups', g)
@@ -142,7 +143,7 @@ async function runAdvance(groupId, finished, skipped) {
       // that just played to its end starts again. Never a skipped song or an idle start.
       const repeat = !!(finished && cur && !skipped && (gSnap.data().repeat ?? 'off') !== 'off')
 
-      if (finished) tx.set(doc(historyCol(groupId)), historyEntry(finished, skipped))
+      if (cur) tx.set(doc(historyCol(groupId)), historyEntry(cur, skipped))
       if (repeat) {
         const { startedAt, ...again } = cur
         tx.update(gRef, { nowPlaying: { ...again, startedAt: serverTimestamp() } })
@@ -169,7 +170,7 @@ async function runAdvance(groupId, finished, skipped) {
 // ---- History cleanup ----
 
 export async function cleanupHistory(groupId) {
-  const cutoff = Timestamp.fromMillis(Date.now() - HISTORY_MS)
+  const cutoff = Timestamp.fromMillis(Date.now() - HISTORY_MS - CLOCK_SLACK_MS)
   for (;;) {
     const snap = await getDocs(query(historyCol(groupId), where('playedAt', '<', cutoff), limit(BATCH_MAX)))
     if (snap.empty) return

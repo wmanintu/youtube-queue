@@ -32,6 +32,8 @@ export function signInErrorMessage(e) {
   return typeof e?.code === 'string' ? t('auth.failedCode', { code: e.code }) : t('auth.failed')
 }
 
+const GOOGLE_PHOTO_RE = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.{0,900}$/
+
 let started = false
 
 export const useAuthStore = defineStore('auth', {
@@ -80,7 +82,8 @@ export const useAuthStore = defineStore('auth', {
     async upsertProfile(u) {
       const ref = doc(db, 'users', u.uid)
       const snap = await getDoc(ref)
-      const data = { displayName: u.displayName || '', photoURL: u.photoURL || '' }
+      // The rules take Google's own pictures and names up to 200 characters.
+      const data = { displayName: (u.displayName || '').slice(0, 100), photoURL: GOOGLE_PHOTO_RE.test(u.photoURL || '') ? u.photoURL : '' }
       if (snap.exists()) {
         const cur = snap.data() || {}
         if (this.user?.uid === u.uid) this.user.customPhoto = cur.customPhoto || ''

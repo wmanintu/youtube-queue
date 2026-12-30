@@ -21,7 +21,7 @@ import { signOut, signInWithPopup, signInWithRedirect, signInAnonymously } from 
 import { getDoc, setDoc } from 'firebase/firestore'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
-const fbUser = { uid: 'u1', displayName: 'Ann', photoURL: 'http://x/a.png', email: 'a@b.c' }
+const fbUser = { uid: 'u1', displayName: 'Ann', photoURL: 'https://lh3.googleusercontent.com/a.png', email: 'a@b.c' }
 
 async function freshStore() {
   vi.resetModules()
@@ -50,7 +50,7 @@ describe('auth store', () => {
   })
 
   it('existing unchanged doc: no setDoc', async () => {
-    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Ann', photoURL: 'http://x/a.png', favoritesPublic: true }) })
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Ann', photoURL: 'https://lh3.googleusercontent.com/a.png', favoritesPublic: true }) })
     const s = await freshStore()
     h.cb(fbUser)
     await flush()
@@ -59,17 +59,17 @@ describe('auth store', () => {
   })
 
   it('a saved custom picture is loaded on sign-in and wins over the Google picture', async () => {
-    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Ann', photoURL: 'http://x/a.png', customPhoto: 'data:image/jpeg;base64,AA==' }) })
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Ann', photoURL: 'https://lh3.googleusercontent.com/a.png', customPhoto: 'data:image/jpeg;base64,AA==' }) })
     const s = await freshStore()
     h.cb(fbUser)
-    expect(s.photo).toBe('http://x/a.png')
+    expect(s.photo).toBe('https://lh3.googleusercontent.com/a.png')
     await flush()
     expect(s.photo).toBe('data:image/jpeg;base64,AA==')
     expect(setDoc).not.toHaveBeenCalled() // signing in never overwrites the custom picture
   })
 
   it('existing doc with changed name: setDoc without favoritesPublic', async () => {
-    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Old', photoURL: 'http://x/a.png' }) })
+    getDoc.mockResolvedValue({ exists: () => true, data: () => ({ displayName: 'Old', photoURL: 'https://lh3.googleusercontent.com/a.png' }) })
     await freshStore()
     h.cb(fbUser)
     await flush()

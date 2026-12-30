@@ -2,7 +2,7 @@ import {
   collection, deleteField, doc, getCountFromServer, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
-import { addSong } from './queue.js'
+import { addSong, clip, thumbnailFor } from './queue.js'
 import { REJECT_COPY, validateVideo } from '../lib/youtube.js'
 import { findVideo } from '../lib/youtubePlayer.js'
 
@@ -25,9 +25,9 @@ export async function saveFavorite(uid, video, fromGroupId) {
   const b = writeBatch(db)
   b.set(favDoc(uid, video.videoId), {
     videoId: video.videoId,
-    title: video.title ?? '',
-    channelTitle: video.channelTitle ?? '',
-    thumbnail: video.thumbnail ?? '',
+    title: clip(video.title, 200),
+    channelTitle: clip(video.channelTitle, 200),
+    thumbnail: thumbnailFor(video),
     savedAt: serverTimestamp(),
     fromGroupId: fromGroupId ?? null,
   })
@@ -61,7 +61,10 @@ export function setFavoritesPublic(uid, isPublic) {
 // {uid, displayName, photoURL, favoritesPublic} or null when missing. A private
 // profile someone else reads fails with permission-denied (onError).
 export function watchProfile(uid, cb, onError) {
-  return onSnapshot(userDoc(uid), (snap) => cb(snap.exists() ? { uid, ...snap.data() } : null), onError)
+  return onSnapshot(userDoc(uid), { includeMetadataChanges: true }, (snap) => {
+    if (snap.exists()) cb({ uid, ...snap.data() })
+    else if (!snap.metadata?.fromCache) cb(null) // offline, "missing" only means not known yet
+  }, onError)
 }
 
 export function watchPublicProfiles(cb, onError) {

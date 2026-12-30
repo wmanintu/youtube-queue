@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { watchGroupBySlug } from '../services/groups.js'
 import { moveSong, removeSong, watchQueue } from '../services/queue.js'
@@ -8,6 +8,7 @@ import { canRemoveSong, movedPos, toMillis, visibleNowPlaying } from '../lib/que
 import { watchServerOffset } from '../services/serverTime.js'
 import NowPlaying from '../components/NowPlaying.vue'
 import UpNextList from '../components/UpNextList.vue'
+import RoomSettings from '../components/RoomSettings.vue'
 import ShareSpace from '../components/ShareSpace.vue'
 import PlayHistory from '../components/PlayHistory.vue'
 import AddSongPanel from '../components/AddSongPanel.vue'
@@ -21,10 +22,12 @@ import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 
 const group = ref(null)
 const loaded = ref(false)
+const deleting = ref(false) // this person is deleting the space
 const songs = ref([])
 const songsLoaded = ref(false)
 const showSearch = ref(false) // phones: the search box opens from an icon
@@ -60,7 +63,9 @@ watch(
     opError.value = ''
     group.value = null
     loaded.value = false
+    deleting.value = false
     unsubGroup = watchGroupBySlug(slug, (g) => {
+      if (!g && deleting.value) return // on the way home: no "not found" in between
       group.value = g
       loaded.value = true
       if (!g) return stopGroupData()
@@ -194,7 +199,10 @@ watch(() => auth.isSignedIn, (on) => {
     <template v-else>
       <div :key="`head-${group.id}`" class="mix-head fade-in">
         <h1 class="title mb-0">{{ group.name }}</h1>
-        <ShareSpace :group="group" />
+        <div class="mix-head-tools">
+          <ShareSpace :group="group" />
+          <RoomSettings :group="group" @deleting="deleting = true" @failed="deleting = false" @deleted="router.push('/')" />
+        </div>
       </div>
       <div :key="group.id" class="columns mix-columns fade-in">
         <div class="column mix-main">
@@ -266,6 +274,7 @@ watch(() => auth.isSignedIn, (on) => {
 </template>
 
 <style scoped>
+.mix-head-tools { display: flex; align-items: center; flex: none; }
 .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
 .queue-tools { display: flex; align-items: center; gap: 0.25rem; }
 .queue-total { font-family: var(--ms-mono); }

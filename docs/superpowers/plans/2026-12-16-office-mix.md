@@ -1,5 +1,7 @@
 # Office Mix Implementation Plan
 
+> **Historical.** This is how the project was first planned, under its old name. The app has changed since: there is no YouTube search, voting or API key any more. See the [README](../../../README.md) for how it works now.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a real-time office music queue with one mix per group. The group's monitor plays the songs, anyone can listen in sync, and signed-in users add songs, vote and save favorites.

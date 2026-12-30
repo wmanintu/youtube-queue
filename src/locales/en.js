@@ -59,6 +59,15 @@ export default {
   'common.remove': 'Remove',
 
   // Room page
+  'room.settings': 'Music space settings',
+  'room.title': 'Settings',
+  'room.linkStays': 'The link stays the same.',
+  'room.save': 'Save name',
+  'room.delete': 'Delete space',
+  'room.deleteConfirm': 'Delete for good',
+  'room.deleteWarning': 'This deletes “{name}”, its queue and its history for everyone. It can\'t be undone.',
+  'room.errRename': "Couldn't rename the music space. Try again.",
+  'room.errDelete': "Couldn't delete the music space. Try again.",
   'mix.notFound': 'Music space not found',
   'mix.notFoundText': 'There\'s no music space called “{slug}”.',
   'mix.history': 'History',
@@ -157,6 +166,8 @@ export default {
   'me.errSetting': "Couldn't change that setting. Please try again.",
   'me.errRemove': "Couldn't remove that song. Please try again.",
   'user.private': 'This list is private.',
+  'user.missing': 'Profile not found',
+  'user.missingText': 'Nobody here has this profile. The link may be old or mistyped.',
   'user.title': "{name}'s favorites",
   'user.empty': 'No favorites yet.',
 

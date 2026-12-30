@@ -1,5 +1,6 @@
 import {
-  collection, doc, onSnapshot, orderBy, query, runTransaction, serverTimestamp, updateDoc, where, limit,
+  collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, updateDoc,
+  where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
 import { slugIsRandom, spaceSlug } from '../lib/slug.js'
@@ -49,6 +50,34 @@ export const isRepeatOn = (mode) => !!mode && mode !== 'off'
 export function requestSkip(groupId, videoId, uid) {
   return updateDoc(doc(db, 'groups', groupId), { skipRequest: { videoId, at: serverTimestamp(), byUid: uid } })
 }
+
+// ---- Rename / delete: whoever made the space, or the site's owner (config/app.adminUid) ----
+
+export async function isSiteOwner(uid) {
+  const snap = await getDoc(doc(db, 'config', 'app'))
+  return !!uid && snap.exists() && snap.data().adminUid === uid
+}
+
+// Only the name changes; the address (slug) stays, so shared links keep working.
+export function renameGroup(groupId, name) {
+  return updateDoc(doc(db, 'groups', groupId), { name: String(name).trim() })
+}
+
+// Firestore doesn't delete what's inside a document, so the songs go first. If it stops
+// halfway the space is still there, and deleting it again finishes the job.
+export async function deleteGroup(groupId) {
+  for (const part of ['queue', 'history']) {
+    for (;;) {
+      const snap = await getDocs(query(collection(db, 'groups', groupId, part), limit(DELETE_BATCH)))
+      if (snap.empty) break
+      const b = writeBatch(db)
+      snap.docs.forEach((d) => b.delete(d.ref))
+      await b.commit()
+    }
+  }
+  await deleteDoc(doc(db, 'groups', groupId))
+}
+const DELETE_BATCH = 200
 
 export function watchQueueCount(groupId, cb) {
   return onSnapshot(collection(db, 'groups', groupId, 'queue'), (snap) => cb(snap.size))

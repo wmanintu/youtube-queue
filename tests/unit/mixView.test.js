@@ -10,12 +10,13 @@ vi.mock('firebase/auth', () => ({
   signInWithRedirect: vi.fn(), signOut: vi.fn(), signInAnonymously: vi.fn(async () => ({ user: { uid: 'anon-1' } })),
 }))
 vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn(), setDoc: vi.fn() }))
-const routeState = vi.hoisted(() => ({ route: null, guards: [] }))
+const routeState = vi.hoisted(() => ({ route: null, guards: [], push: vi.fn() }))
 vi.mock('vue-router', async () => {
   const { reactive } = await import('vue')
   routeState.route = reactive({ params: { slug: 'eng' } })
   return {
     useRoute: () => routeState.route,
+    useRouter: () => ({ push: routeState.push }),
     onBeforeRouteLeave: (g) => routeState.guards.push(g),
     onBeforeRouteUpdate: (g) => routeState.guards.push(g),
     RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -24,6 +25,7 @@ vi.mock('vue-router', async () => {
 vi.mock('../../src/services/groups.js', () => ({
   watchGroupBySlug: vi.fn((slug, cb) => { h.groupCb = cb; return unsub('group') }),
   watchGroups: vi.fn((cb) => { h.groupsCb = cb; return () => {} }),
+  isSiteOwner: vi.fn(async () => false), renameGroup: vi.fn(async () => {}), deleteGroup: vi.fn(async () => {}),
 }))
 vi.mock('../../src/services/queue.js', () => ({
   watchQueue: vi.fn((id, cb) => { h.queueCb = cb; return unsub('queue') }),
@@ -53,6 +55,7 @@ vi.mock('../../src/services/serverTime.js', () => ({
 
 import MixView from '../../src/views/MixView.vue'
 import { useAuthStore } from '../../src/stores/auth.js'
+import { deleteGroup } from '../../src/services/groups.js'
 import { moveSong, removeSong, watchQueue } from '../../src/services/queue.js'
 
 const group = {
@@ -173,6 +176,25 @@ describe('MixView', () => {
     h.queueCb([]); await flushPromises()
     expect(w.find('.up-next-list .skeleton-rows').exists()).toBe(false)
     expect(w.find('.queue-empty').exists()).toBe(true)
+  })
+
+  it('whoever made the space can delete it: home, with no "not found" on the way', async () => {
+    useAuthStore().user = { uid: 'maker' }
+    const w = mountMix()
+    h.groupCb({ ...group, createdBy: 'maker' }); await flushPromises()
+    await w.find('.room-settings-open').trigger('click'); await flushPromises()
+    let done
+    deleteGroup.mockImplementationOnce(() => new Promise((r) => (done = r)))
+    const del = document.querySelector('.delete-room')
+    del.click(); await flushPromises()
+    expect(deleteGroup).not.toHaveBeenCalled() // asks first
+    expect(document.querySelector('.delete-warning').textContent).toContain('Engineering')
+    del.click(); await flushPromises()
+    h.groupCb(null); await flushPromises()
+    expect(w.find('.mix-missing').exists()).toBe(false)
+    done(); await flushPromises()
+    expect(routeState.push).toHaveBeenCalledWith('/')
+    w.unmount()
   })
 
   it('a failed change shows an error instead of failing silently', async () => {

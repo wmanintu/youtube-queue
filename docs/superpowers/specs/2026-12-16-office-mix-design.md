@@ -1,5 +1,7 @@
 # Office Mix — Design
 
+> **Historical.** This is how the project was first planned, under its old name. The app has changed since: there is no YouTube search, voting or API key any more. See the [README](../../../README.md) for how it works now.
+
 *Date: 2026-12-16 · Status: draft for approval*
 
 ## 1. Intent

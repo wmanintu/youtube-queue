@@ -41,14 +41,14 @@ export function watchHistory(groupId, cb) {
 
 let lastAddOkAt = -Infinity
 
-function clip(s, n) {
+export function clip(s, n) {
   return Array.from(String(s ?? '')).slice(0, n).join('')
 }
 
 // The rules only accept https://i.ytimg.com/ or https://iN.ytimg.com/ thumbnails.
 const YTIMG_RE = /^https:\/\/i[0-9]?\.ytimg\.com\//
 
-function thumbnailFor(video) {
+export function thumbnailFor(video) {
   const t = video.thumbnail
   if (typeof t === 'string' && YTIMG_RE.test(t) && t.length <= 500) return t
   return `https://i.ytimg.com/vi/${video.videoId}/mqdefault.jpg`

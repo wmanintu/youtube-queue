@@ -41,7 +41,11 @@ const PROBE_LIMIT_MS = 12_000
 export async function findVideo(videoId) {
   const about = fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`, { signal: AbortSignal.timeout(4000) })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null) // nice to have
-  const video = await askPlayer(videoId)
+  let limit
+  const tooLong = new Promise((_, reject) => {
+    limit = setTimeout(() => reject(new Error('The YouTube player did not answer.')), PROBE_LIMIT_MS)
+  })
+  const video = await Promise.race([askPlayer(videoId), tooLong]).finally(() => clearTimeout(limit))
   if (!video) return null
   return { ...video, channelTitle: (await about)?.author_name || video.channelTitle }
 }

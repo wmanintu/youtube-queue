@@ -51,14 +51,15 @@ beforeEach(() => {
 const mountIt = (C) => mount(C, { global: { plugins: [pinia] } })
 
 describe('UserFavoritesView', () => {
+  it('says when there is no such profile, whatever the favorites answer', async () => {
+    const w = mountIt(UserFavoritesView)
+    h.profCb(null); h.favErr?.({ code: 'permission-denied' }); await flushPromises()
+    expect(w.text()).toContain('Profile not found')
+    expect(w.text()).not.toContain('private')
+  })
   it('shows "This list is private." on permission error', async () => {
     const w = mountIt(UserFavoritesView)
     h.favErr({ code: 'permission-denied' }); await flushPromises()
-    expect(w.text()).toContain('This list is private.')
-  })
-  it('shows it when the profile does not exist', async () => {
-    const w = mountIt(UserFavoritesView)
-    h.profCb(null); await flushPromises()
     expect(w.text()).toContain('This list is private.')
   })
   it('renders a public list', async () => {

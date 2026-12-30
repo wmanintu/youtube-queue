@@ -47,6 +47,12 @@ describe('findVideo (no API key)', () => {
     expect((await p).durationSec).toBe(60)
   })
 
+  it('gives up when the player script never loads', async () => {
+    const p = findVideo('a'); p.catch(() => {})
+    await vi.advanceTimersByTimeAsync(12_000)
+    await expect(p).rejects.toThrow('did not answer')
+  })
+
   it('null when the player refuses the video; an error when it never answers', async () => {
     stubPlayer()
     let r = await start()

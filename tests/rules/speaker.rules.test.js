@@ -143,13 +143,34 @@ describe('speaker writes', () => {
       nowPlaying: { ...nowPlaying(), startedAt: Timestamp.fromMillis(Date.now() + 60000) },
     }))
   })
+  // Ends what's playing and logs it: the song that plays is seeded `ago` ms back.
+  const playing = { videoId: VID, title: 'Song', thumbnail: 'https://i.ytimg.com/vi/x/mq.jpg', durationSec: 200, addedByName: 'Alice' }
+  const seedPlaying = () => seed(env, (db) => updateDoc(doc(db, G), { nowPlaying: { ...playing, startedAt: agoTs(200_000) } }))
+  function end(db, entry, np = null) {
+    const b = writeBatch(db)
+    b.set(doc(collection(db, `${G}/history`)), entry)
+    if (np !== undefined) b.update(doc(db, G), { nowPlaying: np })
+    return b.commit()
+  }
   it('end-to-end advance in one batch: history + nowPlaying + heartbeat + queue delete', async () => {
+    await seedPlaying()
     const db = as(env, 'sam')
     const b = writeBatch(db)
     b.set(doc(collection(db, `${G}/history`)), historyEntry())
     b.update(doc(db, G), { nowPlaying: fromQueue(), 'speaker.heartbeatAt': serverTimestamp() })
     b.delete(doc(db, Q))
     await assertSucceeds(b.commit())
+  })
+  it('history takes the song that was playing as it ends (also on repeat), and nothing made up', async () => {
+    const db = as(env, 'sam')
+    await assertFails(end(db, historyEntry())) // nothing was playing
+    await seedPlaying()
+    await assertFails(addDoc(collection(db, `${G}/history`), historyEntry())) // still playing
+    for (const made of [{ title: 'RUDE' }, { thumbnail: 'https://evil.example/x.gif' }, { addedByName: 'Wut' }, { videoId: 'aaaaaaaaaaa' }]) {
+      await assertFails(end(db, historyEntry(made)))
+    }
+    await assertSucceeds(end(db, historyEntry(), { ...playing, startedAt: serverTimestamp() })) // repeat
+    await assertSucceeds(end(db, historyEntry({ skipped: true })))
   })
   it('speaker nowPlaying update cannot touch other group fields', async () => {
     await assertFails(updateDoc(doc(as(env, 'sam'), G), { nowPlaying: nowPlaying(), name: 'Renamed' }))
@@ -180,20 +201,23 @@ describe('speaker writes', () => {
     await assertFails(b.commit())
   })
   it('history from before voting was removed (with finalScore) is still valid', async () => {
-    await assertSucceeds(addDoc(collection(as(env, 'sam'), `${G}/history`), historyEntry({ finalScore: 2 })))
-    await assertFails(addDoc(collection(as(env, 'sam'), `${G}/history`), historyEntry({ finalScore: 'x' })))
+    await seedPlaying()
+    await assertFails(end(as(env, 'sam'), historyEntry({ finalScore: 'x' })))
+    await assertSucceeds(end(as(env, 'sam'), historyEntry({ finalScore: 2 })))
   })
-  it('speaker can create and delete history', async () => {
+  it('speaker can clear history older than a day, nothing newer', async () => {
     const db = as(env, 'sam')
-    await assertSucceeds(addDoc(collection(db, `${G}/history`), historyEntry({ skipped: true })))
+    await assertFails(deleteDoc(doc(db, `${G}/history/h1`)))
+    await seed(env, (sdb) => setDoc(doc(sdb, `${G}/history/h1`), { ...historyEntry(), playedAt: agoTs(25 * 3600_000) }))
     await assertSucceeds(deleteDoc(doc(db, `${G}/history/h1`)))
   })
   it('history with extra keys or wrong types fails, even for the speaker', async () => {
+    await seedPlaying()
     const db = as(env, 'sam')
-    await assertFails(addDoc(collection(db, `${G}/history`), historyEntry({ extra: 1 })))
-    await assertFails(addDoc(collection(db, `${G}/history`), historyEntry({ skipped: 'no' })))
-    await assertFails(addDoc(collection(db, `${G}/history`), historyEntry({ playedAt: Timestamp.now() })))
-    await assertFails(addDoc(collection(db, `${G}/history`), historyEntry({ playedAt: agoTs(60000) })))
+    await assertFails(end(db, historyEntry({ extra: 1 })))
+    await assertFails(end(db, historyEntry({ skipped: 'no' })))
+    await assertFails(end(db, historyEntry({ playedAt: Timestamp.now() })))
+    await assertFails(end(db, historyEntry({ playedAt: agoTs(60000) })))
   })
   it('speaker cannot edit history', async () => {
     await assertFails(updateDoc(doc(as(env, 'sam'), `${G}/history/h1`), { skipped: true }))
@@ -218,8 +242,23 @@ describe('speaker writes', () => {
     await assertFails(updateDoc(doc(db, G), { nowPlaying: nowPlaying() }))
     await assertFails(updateDoc(doc(db, G), { 'speaker.heartbeatAt': serverTimestamp() }))
   })
-  it('nobody can delete a group', async () => {
-    await assertFails(deleteDoc(doc(as(env, 'sam'), G)))
+  it("rename and delete: the space's maker or the site's owner, nobody else", async () => {
+    let n = 0 // a new name each time: writing the same one changes nothing
+    const rename = (db, name = `New ${++n}`) => updateDoc(doc(db, G), { name })
+    for (const db of [as(env, 'sam'), as(env, null), as(env, 'owner', { firebase: { sign_in_provider: 'anonymous' } })]) {
+      await assertFails(rename(db)); await assertFails(deleteDoc(doc(db, G)))
+      await assertFails(deleteDoc(doc(db, `${G}/history/h1`)))
+    }
+    await assertFails(rename(as(env, 'owner'), '')); await assertFails(rename(as(env, 'owner'), 'x'.repeat(61)))
+    await assertFails(updateDoc(doc(as(env, 'owner'), G), { name: 'New', createdBy: 'eve' }))
+    await assertSucceeds(rename(as(env, 'owner')))
+    await assertFails(rename(as(env, 'boss')))
+    await seed(env, (db) => setDoc(doc(db, 'config/app'), { adminUid: 'boss' }))
+    await assertSucceeds(rename(as(env, 'boss')))
+    await assertFails(rename(as(env, 'sam')))
+    await assertSucceeds(deleteDoc(doc(as(env, 'boss'), Q)))
+    await assertSucceeds(deleteDoc(doc(as(env, 'boss'), `${G}/history/h1`)))
+    await assertSucceeds(deleteDoc(doc(as(env, 'owner'), G)))
   })
 })
 
@@ -234,7 +273,10 @@ describe('anonymous monitor (speaker only)', () => {
     await assertSucceeds(updateDoc(doc(db, G), { speaker: { uid: 'anon1', deviceId: 'd', heartbeatAt: serverTimestamp() } }))
     await seed(env, (sdb) => setDoc(doc(sdb, Q), queued))
     await assertSucceeds(start(db, fromQueue(), { extra: { 'speaker.heartbeatAt': serverTimestamp() } }))
-    await assertSucceeds(addDoc(collection(db, `${G}/history`), historyEntry()))
+    const b = writeBatch(db)
+    b.set(doc(collection(db, `${G}/history`)), historyEntry({ thumbnail: 'https://t' }))
+    b.update(doc(db, G), { nowPlaying: null })
+    await assertSucceeds(b.commit())
   })
 
   it('can claim even when sign-in is limited to a company domain', async () => {

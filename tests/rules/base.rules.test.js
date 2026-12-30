@@ -158,6 +158,22 @@ describe('users and favorites', () => {
     const { deleteField } = await import('firebase/firestore')
     await assertSucceeds(setDoc(ref, { customPhoto: deleteField() }, { merge: true }))
   })
+  it('profiles and favorites: sensible text and pictures from Google and YouTube only', async () => {
+    const db = as(env, 'alice')
+    const me = (d) => setDoc(doc(db, 'users/alice'), d)
+    await assertSucceeds(me({ displayName: 'A', photoURL: 'https://lh3.googleusercontent.com/a/x=s96-c' }))
+    await assertSucceeds(me({ displayName: '', photoURL: '' }))
+    for (const bad of [{ displayName: 'x'.repeat(201) }, { displayName: 5 }, { photoURL: 'https://evil.example/a.gif' }, { photoURL: 'https://evil.example/.googleusercontent.com/' }]) await assertFails(me(bad))
+    const fav = (d) => setDoc(doc(db, 'users/alice/favorites/v1'), { videoId: 'v1', title: 'S', ...d })
+    await assertSucceeds(fav({ thumbnail: 'https://i.ytimg.com/vi/x/mq.jpg', channelTitle: 'C' }))
+    for (const bad of [{ title: 'x'.repeat(501) }, { channelTitle: 5 }, { thumbnail: 'https://evil.example/a.gif' }]) await assertFails(fav(bad))
+  })
+  it('a missing profile can be told apart from a private one', async () => {
+    await seed(env, (db) => setDoc(doc(db, 'users/alice'), { favoritesPublic: false }))
+    await assertSucceeds(getDoc(doc(as(env, null), 'users/nobody')))
+    await assertFails(getDoc(doc(as(env, null), 'users/alice')))
+    await assertFails(getDocs(collection(as(env, 'bob'), 'users')))
+  })
   it('favoritesUpdatedAt must be server time when it changes', async () => {
     const ref = doc(as(env, 'alice'), 'users/alice')
     const future = Timestamp.fromMillis(Date.now() + 365 * 24 * 3600 * 1000)
