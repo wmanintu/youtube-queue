@@ -132,7 +132,6 @@ export default {
   'search.added': 'Added “{title}”',
   'add.failed': "Couldn't add that song. Try again.",
   'add.rateLimited': 'You just added a song — try again in a few seconds.',
-  'quota.lookups': "New songs are paused: this site has used up what YouTube allows it for today. Try again after {time}. Songs already in the queue keep playing.",
   'quota': 'Search is resting for today — paste a YouTube link instead.',
   'reject.not_embeddable': "That song can't be played here.",
   'reject.live': "Live streams can't be added.",

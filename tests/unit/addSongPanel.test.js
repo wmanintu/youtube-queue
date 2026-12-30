@@ -13,12 +13,13 @@ vi.mock('../../src/lib/youtube.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getVideos: vi.fn(),
   searchVideos: vi.fn(),
+  withLength: vi.fn(async (v) => v),
 }))
 
 import AddSongPanel from '../../src/components/AddSongPanel.vue'
 import { useAuthStore } from '../../src/stores/auth.js'
 import { addSong } from '../../src/services/queue.js'
-import { getVideos, searchVideos, QuotaError, QUOTA_COPY, REJECT_COPY } from '../../src/lib/youtube.js'
+import { getVideos, searchVideos, withLength, QuotaError, QUOTA_COPY, REJECT_COPY } from '../../src/lib/youtube.js'
 
 const vid = (id, extra = {}) => ({
   videoId: id, title: `Title ${id}`, channelTitle: 'Chan', thumbnail: `https://i.ytimg.com/vi/${id}/mq.jpg`,
@@ -86,6 +87,21 @@ describe('AddSongPanel', () => {
     expect(w.findAll('.result-row')).toHaveLength(2)
     expect(searchBtn(w).attributes('aria-label')).toBe('Search')
     expect(searchBtn(w).find('i.bi-search').exists()).toBe(true)
+  })
+
+  it('a song without a length yet: finds it on adding, and says so when it is too long', async () => {
+    searchVideos.mockResolvedValue([vid(A, { durationSec: null }), vid(B, { durationSec: null })])
+    withLength.mockImplementation(async (v) => ({ ...v, durationSec: v.videoId === A ? 200 : 4000 }))
+    const w = mountPanel()
+    await input(w).setValue('kanye')
+    await w.find('form').trigger('submit'); await flushPromises()
+    expect(w.text()).not.toContain('0:00')
+    const [a, b] = w.findAll('button.add-button')
+    await a.trigger('click'); await flushPromises()
+    expect(addSong).toHaveBeenCalledWith('g1', expect.objectContaining({ videoId: A, durationSec: 200 }), expect.anything())
+    await b.trigger('click'); await flushPromises()
+    expect(addSong).toHaveBeenCalledTimes(1)
+    expect(w.find('.reject-reason').text()).toBe(REJECT_COPY.too_long)
   })
 
   it('QuotaError shows the quota copy and pasting a link still works', async () => {

@@ -1,4 +1,5 @@
 import { intlLocale, t } from './i18n.js'
+import { probeVideo } from './youtubePlayer.js'
 
 const API = 'https://www.googleapis.com/youtube/v3/'
 const ID_RE = /^[A-Za-z0-9_-]{11}$/
@@ -16,7 +17,7 @@ export const REJECT_COPY = Object.freeze({
 })
 
 // The day's allowance is used up. Searching and looking songs up are counted apart:
-// `lookups` = even a pasted link can't be looked up, so nothing can be added until tomorrow.
+// `lookups` = songs can't be looked up; the player is asked instead (probeVideo).
 export class QuotaError extends Error {
   constructor({ lookups = false } = {}) {
     super(QUOTA_COPY)
@@ -103,7 +104,19 @@ async function call(endpoint, params) {
   return res.json()
 }
 
+const noLookups = (e) => e instanceof QuotaError && e.lookups
+
 export async function getVideos(ids) {
+  try {
+    return await lookUpVideos(ids)
+  } catch (e) {
+    if (!noLookups(e) || ids.length !== 1) throw e
+    const video = await probeVideo(ids[0])
+    return video ? [video] : []
+  }
+}
+
+async function lookUpVideos(ids) {
   if (!ids.length) return []
   const data = await call('videos', { part: 'snippet,contentDetails,status', id: ids.join(',') })
   const byId = new Map((data.items ?? []).map(i => [i.id, toVideo(i)]))
@@ -122,18 +135,30 @@ async function searchYouTube(q) {
   const data = await call('search', {
     part: 'snippet', q, type: 'video', videoEmbeddable: 'true', maxResults: '10',
   })
-  return getVideos((data.items ?? []).map(i => i.id.videoId))
+  const items = data.items ?? []
+  try {
+    return await lookUpVideos(items.map(i => i.id.videoId))
+  } catch (e) {
+    if (!noLookups(e)) throw e
+    // Still worth showing: withLength() finds the length when a song is added.
+    return items.map((i) => ({
+      ...toVideo({ id: i.id.videoId, snippet: i.snippet }),
+      title: plainText(i.snippet?.title), channelTitle: plainText(i.snippet?.channelTitle),
+      durationSec: null, embeddable: true, // the search only asks for embeddable videos
+    }))
+  }
 }
 
-// YouTube's day ends at midnight in California: that moment, as this person's own clock time.
-export function quotaResetTime(now = Date.now(), timeZone = undefined) {
-  const la = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' })
-  const part = Object.fromEntries(la.formatToParts(now).map((p) => [p.type, Number(p.value)]))
-  const minute = 60_000
-  const reset = Math.floor(now / minute) * minute + (24 * 60 - part.hour * 60 - part.minute) * minute
-  return new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', minute: '2-digit', timeZone }).format(reset)
+// Search answers have &amp; and &#39; in their titles; lookups don't.
+const plainText = (s) => new DOMParser().parseFromString(s ?? '', 'text/html').documentElement.textContent
+
+// A video ready to queue: asks the player for a length the search couldn't give.
+export async function withLength(video) {
+  if (video.durationSec != null) return video
+  const found = await probeVideo(video.videoId)
+  if (!found) return { ...video, embeddable: false }
+  return { ...video, durationSec: found.durationSec, isLive: found.isLive }
 }
-export const quotaMessage = (e) => (e.lookups ? t('quota.lookups', { time: quotaResetTime() }) : t('quota'))
 
 // Why a search or lookup failed, in the chosen language.
 export function lookupErrorMessage(e) {
@@ -145,7 +170,7 @@ export function lookupErrorMessage(e) {
 export function addErrorMessage(e) {
   if (Object.hasOwn(REJECT_COPY, e?.code)) return REJECT_COPY[e.code]
   if (e?.code === 'rate_limited') return t('add.rateLimited')
-  if (e instanceof QuotaError) return quotaMessage(e)
+  if (e instanceof QuotaError) return t('quota')
   if (e instanceof YouTubeSetupError) return lookupErrorMessage(e)
   console.error(e)
   return t('add.failed')

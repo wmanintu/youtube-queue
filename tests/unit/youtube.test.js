@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage, quotaMessage, quotaResetTime,
+vi.mock('../../src/lib/youtubePlayer.js', () => ({ probeVideo: vi.fn() }))
+import { probeVideo } from '../../src/lib/youtubePlayer.js'
+import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage, withLength,
 } from '../../src/lib/youtube.js'
 
 const ID = 'dQw4w9WgXcQ'
@@ -91,28 +93,25 @@ describe('API calls', () => {
     await expect(searchVideos('x')).rejects.toBeInstanceOf(QuotaError)
   })
 
-  it("gives YouTube's reset (midnight in California) in the visitor's own time, winter and summer", () => {
-    const at = (iso, zone) => quotaResetTime(Date.parse(iso), zone).replace(/\s/g, ' ')
-    expect(at('2026-12-30T07:57:15Z', 'Asia/Bangkok')).toBe('3:00 PM')
-    expect(at('2026-12-30T08:00:10Z', 'America/Los_Angeles')).toBe('12:00 AM')
-    expect(at('2026-07-01T20:00:00Z', 'Asia/Bangkok')).toBe('2:00 PM')
-  })
-
-  it('says when even links cannot be looked up today, and asks for the same words only once', async () => {
+  it('without lookups, search still lists songs and the player gives the length on adding', async () => {
     vi.stubEnv('VITE_YT_API_KEY', 'k')
-    const found = { ok: true, json: async () => ({ items: [{ id: { videoId: 'a' } }] }) }
+    const found = { ok: true, json: async () => ({ items: [{ id: { videoId: 'a' }, snippet: { title: 'Rock &amp; Roll&#39;s', channelTitle: 'C', liveBroadcastContent: 'none' } }] }) }
     const spent = { ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }
-    let videos = spent
-    const fetch = vi.fn(async (u) => (u.includes('/search?') ? found : videos))
+    const fetch = vi.fn(async (u) => (u.includes('/search?') ? found : spent))
     vi.stubGlobal('fetch', fetch)
-    const err = await searchVideos('Kanye').catch((e) => e)
-    expect(err).toBeInstanceOf(QuotaError)
-    expect(quotaMessage(err)).toContain('used up')
-    videos = { ok: true, json: async () => ({ items: [{ id: 'a', snippet: {}, contentDetails: {}, status: {} }] }) }
-    expect(await searchVideos('Kanye')).toHaveLength(1) // a failed search isn't remembered
+    const [v] = await searchVideos('Kanye')
+    expect(v).toMatchObject({ videoId: 'a', title: "Rock & Roll's", durationSec: null, embeddable: true, isLive: false })
     const calls = fetch.mock.calls.length
-    expect(await searchVideos(' kanye ')).toHaveLength(1)
+    await searchVideos(' kanye ') // the same words cost nothing
     expect(fetch.mock.calls.length).toBe(calls)
+    probeVideo.mockResolvedValueOnce({ videoId: 'a', title: 'x', durationSec: 201, isLive: false })
+    expect(await withLength(v)).toMatchObject({ title: "Rock & Roll's", durationSec: 201 })
+    probeVideo.mockResolvedValueOnce(null)
+    expect((await withLength(v)).embeddable).toBe(false)
+    probeVideo.mockResolvedValueOnce({ videoId: 'b', durationSec: 9 })
+    expect(await getVideos(['b'])).toEqual([{ videoId: 'b', durationSec: 9 }]) // a pasted link
+    probeVideo.mockResolvedValueOnce(null)
+    expect(await getVideos(['b'])).toEqual([])
   })
 
   it("a refused key rejects with Google's reason, not as a connection problem", async () => {

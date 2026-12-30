@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { addSong } from '../services/queue.js'
 import {
-  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, quotaMessage, searchVideos, validateVideo,
+  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, searchVideos, validateVideo, withLength,
 } from '../lib/youtube.js'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
@@ -61,7 +61,7 @@ async function run(fetcher, emptyText) {
   } catch (e) {
     if (mine !== seq) return
     results.value = []
-    if (e instanceof QuotaError) quota.value = quotaMessage(e)
+    if (e instanceof QuotaError) quota.value = t('quota')
     else {
       console.error(e)
       error.value = lookupErrorMessage(e)
@@ -110,7 +110,13 @@ async function add(video) {
   error.value = ''
   notice.value = ''
   try {
-    await addSong(props.groupId, video, auth.user)
+    const ready = await withLength(video)
+    const check = validateVideo(ready, { queuedIds: queued.value, nowPlayingId: props.nowPlayingId })
+    if (!check.ok) {
+      results.value = results.value.map((v) => (v.videoId === ready.videoId ? ready : v)) // the row says why
+      return
+    }
+    await addSong(props.groupId, ready, auth.user)
     notice.value = t('search.added', { title: video.title })
     emit('added', video)
   } catch (e) {
@@ -166,7 +172,7 @@ function fmt(sec) {
           </figure>
           <div class="media-content">
             <p class="is-size-6 has-text-weight-semibold result-title">{{ video.title }}</p>
-            <p class="is-size-7 has-text-grey">{{ video.channelTitle }} · {{ fmt(video.durationSec) }}</p>
+            <p class="is-size-7 has-text-grey">{{ video.channelTitle }}<template v-if="video.durationSec != null"> · {{ fmt(video.durationSec) }}</template></p>
             <p v-if="!check.ok && HERE.includes(check.reason)" class="is-size-7 reject-reason is-here"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ REJECT_COPY[check.reason] }}</p>
             <p v-else-if="!check.ok" class="is-size-7 has-text-danger reject-reason">{{ REJECT_COPY[check.reason] }}</p>
           </div>
