@@ -125,7 +125,15 @@ async function searchYouTube(q) {
   return getVideos((data.items ?? []).map(i => i.id.videoId))
 }
 
-export const quotaMessage = (e) => t(e.lookups ? 'quota.lookups' : 'quota')
+// YouTube's day ends at midnight in California: that moment, as this person's own clock time.
+export function quotaResetTime(now = Date.now(), timeZone = undefined) {
+  const la = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' })
+  const part = Object.fromEntries(la.formatToParts(now).map((p) => [p.type, Number(p.value)]))
+  const minute = 60_000
+  const reset = Math.floor(now / minute) * minute + (24 * 60 - part.hour * 60 - part.minute) * minute
+  return new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', minute: '2-digit', timeZone }).format(reset)
+}
+export const quotaMessage = (e) => (e.lookups ? t('quota.lookups', { time: quotaResetTime() }) : t('quota'))
 
 // Why a search or lookup failed, in the chosen language.
 export function lookupErrorMessage(e) {

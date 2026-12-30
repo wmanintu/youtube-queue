@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage, quotaMessage,
+import { searchVideos, getVideos, QuotaError, toVideo, parseYouTubeId, parseIsoDuration, validateVideo, REJECT_COPY, QUOTA_COPY, YouTubeSetupError, lookupErrorMessage, quotaMessage, quotaResetTime,
 } from '../../src/lib/youtube.js'
 
 const ID = 'dQw4w9WgXcQ'
@@ -89,6 +89,13 @@ describe('API calls', () => {
     vi.stubEnv('VITE_YT_API_KEY', 'k')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: { errors: [{ reason: 'quotaExceeded' }] } }) }))
     await expect(searchVideos('x')).rejects.toBeInstanceOf(QuotaError)
+  })
+
+  it("gives YouTube's reset (midnight in California) in the visitor's own time, winter and summer", () => {
+    const at = (iso, zone) => quotaResetTime(Date.parse(iso), zone).replace(/\s/g, ' ')
+    expect(at('2026-12-30T07:57:15Z', 'Asia/Bangkok')).toBe('3:00 PM')
+    expect(at('2026-12-30T08:00:10Z', 'America/Los_Angeles')).toBe('12:00 AM')
+    expect(at('2026-07-01T20:00:00Z', 'Asia/Bangkok')).toBe('2:00 PM')
   })
 
   it('says when even links cannot be looked up today, and asks for the same words only once', async () => {
