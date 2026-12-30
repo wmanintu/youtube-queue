@@ -38,7 +38,7 @@ const canRemove = computed(() => canRemoveSong(props.song, auth.user, props.owne
       <img class="song-thumb" :src="song.thumbnail" alt="" loading="lazy" />
       <div class="song-text">
         <p class="has-text-weight-semibold song-title">{{ song.title }}</p>
-        <p class="is-size-7 has-text-grey">{{ song.channelTitle }} · {{ t('queue.addedBy', { name: song.addedByName }) }}</p>
+        <p class="is-size-7 has-text-grey">{{ song.channelTitle ? `${song.channelTitle} · ` : '' }}{{ t('queue.addedBy', { name: song.addedByName }) }}</p>
         <p class="is-size-7 song-when">{{ length }}<template v-if="when"> · {{ when }}</template></p>
       </div>
     </div>

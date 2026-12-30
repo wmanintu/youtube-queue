@@ -3,7 +3,8 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
 import { addSong } from './queue.js'
-import { getVideos, REJECT_COPY, validateVideo } from '../lib/youtube.js'
+import { REJECT_COPY, validateVideo } from '../lib/youtube.js'
+import { findVideo } from '../lib/youtubePlayer.js'
 
 const favDoc = (uid, videoId) => doc(db, 'users', uid, 'favorites', videoId)
 const userDoc = (uid) => doc(db, 'users', uid)
@@ -83,7 +84,7 @@ const rejection = (code) => Object.assign(new Error(REJECT_COPY[code]), { code }
 // Adds a saved favorite to a group's queue. Throws an Error whose message is
 // user-facing copy (REJECT_COPY) when the song can't be added.
 export async function addFavoriteToGroup(group, fav, user) {
-  const [video] = await getVideos([fav.videoId])
+  const video = await findVideo(fav.videoId)
   if (!video) throw rejection('not_embeddable')
   const snap = await getDocs(collection(db, 'groups', group.id, 'queue'))
   const res = validateVideo(video, {

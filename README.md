@@ -4,7 +4,7 @@
 
 **[Open the live app](https://tidal-horizon-233700.firebaseapp.com/)**. No sign-in needed to watch and listen.
 
-![A room on a wide screen: the video, what is playing now, the queue and the song search](docs/images/room.png)
+![A room on a wide screen: the video, what is playing now, the queue and the box for a YouTube link](docs/images/room.png)
 
 | Home | In the dark | On a phone |
 | --- | --- | --- |
@@ -43,13 +43,9 @@ npm install
 4. Add a Web app and copy its config values.
 5. Optional: restrict sign-in to your company. In Firestore create document `config/app` with field `allowedEmailDomain` (string, for example `acme.com`). When set, only verified emails at that domain can write. If the document or field is missing, any Google account can sign in.
 
-## YouTube setup
+## YouTube
 
-Create an API key in Google Cloud Console (same project is fine), enable **YouTube Data API v3**, then restrict the key:
-- Application restriction: HTTP referrers, set to your hosting domain (and any custom domain). Add `localhost:5173/*` too if you use the key for local development.
-- API restriction: YouTube Data API v3 only.
-
-Search uses about 100 searches/day company-wide on the free quota. Pasting a YouTube link always works and costs far less. A quota increase can be requested from Google.
+No API key and no quota. People add songs by pasting a YouTube link; the title and length come from YouTube's embedded player and the channel from its public oEmbed address.
 
 ## Configuration
 
@@ -57,7 +53,7 @@ Search uses about 100 searches/day company-wide on the free quota. Pasting a You
 cp .env.example .env
 ```
 
-The example file works as is with the local emulators (demo project `demo-office-mix`); only `VITE_YT_API_KEY` must be filled in for search and link lookups. For production, replace the `VITE_FB_*` values with the Firebase web app's config, set `VITE_YT_API_KEY`, optionally `VITE_ALLOWED_EMAIL_DOMAIN` (only a Google sign-in hint; the real restriction is `config/app` above), and set `VITE_USE_EMULATORS=false` (or remove it).
+The example file works as is with the local emulators (demo project `demo-office-mix`). For production, replace the `VITE_FB_*` values with the Firebase web app's config, optionally `VITE_ALLOWED_EMAIL_DOMAIN` (only a Google sign-in hint; the real restriction is `config/app` above), and set `VITE_USE_EMULATORS=false` (or remove it).
 
 ## Local development with emulators
 
@@ -100,7 +96,7 @@ npm run test:rules   # Firestore rules tests (starts the emulator itself, needs 
    ```
 
 2. In `.env`, set `VITE_FB_PROJECT_ID`, `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_DATABASE_URL` and `VITE_FB_APP_ID` to the real project's web app config, and `VITE_USE_EMULATORS=false`.
-3. Custom domain: add it under Firebase console → Authentication → Settings → **Authorized domains**, add it to the YouTube key's HTTP referrers, and set `VITE_FB_AUTH_DOMAIN` to the domain the app is served from (so the sign-in redirect fallback works on browsers that block third-party storage).
+3. Custom domain: add it under Firebase console → Authentication → Settings → **Authorized domains** and set `VITE_FB_AUTH_DOMAIN` to the domain the app is served from (so the sign-in redirect fallback works on browsers that block third-party storage).
 4. Build and deploy:
 
    ```bash
@@ -131,9 +127,7 @@ This publishes Hosting, Firestore rules and indexes, and Realtime Database rules
 - **Repeat:** the **Repeat** button under the video is on or off for the whole room. On (green), the current video plays again each time it ends, until someone turns it off; off, the queue goes on. Anyone can see it; only signed-in people can change it. A song YouTube won't play is skipped, never repeated.
 - **Skip:** signed-in people can skip the song that's playing (**Skip** under the video, next to Repeat). It skips for the whole room, at once, and History marks it "skipped". A skipped song is never repeated.
 - **Copy title:** the copy icon right after the Now playing title copies the video's title (a tick shows when it worked).
-- **Music charts (Discover):** **Top 10** (the most-viewed songs on YouTube's music chart) and **Trending** (that chart in YouTube's own order), for a country you pick; YouTube has no worldwide chart. Shorts and live streams are left out. Each browser asks YouTube at most once per country every 3 hours (1 unit of quota). Signed-in people can add a chart song to a room.
-- **Genres (Discover):** under the charts, pick a genre (Pop, Hip-hop, R&B, Rock, Latin, K-pop & Asian, Electronic, Country, Indie, Soul, Reggae, Jazz, Classical, Christian) to see its 10 most-viewed songs from the last year, using YouTube's own music genre topics. A genre loads only when picked (a YouTube search costs 100 of the 10,000 daily quota units) and each browser remembers it for 12 hours.
-- **Room page layout:** the video, Now playing and a list under them. The list is **Up next**; the clock icon beside its heading switches it to the room's **History** (last 24 hours) and back. On a computer, signed-in people get song search in its own column on the right (results listed right there); on phones the **Add a song** button next to the clock shows the search in place of the list. Up next says how long the queue is and roughly when each song plays (not while Repeat is on). Removing a song takes two presses: ✕, then **Remove?**. The music never stops. There is no separate History page any more (old links open the room).
+- **Room page layout:** the video, Now playing and a list under them. The list is **Up next**; the clock icon beside its heading switches it to the room's **History** (last 24 hours) and back. On a computer, signed-in people get a box for a YouTube link in its own column on the right; on phones the **Add a song** button next to the clock shows it in place of the list. Up next says how long the queue is and roughly when each song plays (not while Repeat is on). Removing a song takes two presses: ✕, then **Remove?**. The music never stops. There is no separate History page any more (old links open the room).
 - **Music on the mix page:** each mix page shows the room's music video and plays it with sound, at the same spot on every device with the page open (no sign-in needed). It re-syncs if it drifts more than 3 s. The speaker/mute button and the volume slider under the video are per device and remembered. If the browser wants a tap before it plays sound, a **Tap for sound** button shows. Open another room and you hear that room instead.
 - **Discover** starts with a card per group: what it is playing now and its last 5 songs (24 h), each with **↺ Queue again** and ☆, plus **See all** for the group's full History.
 

@@ -33,11 +33,20 @@ export async function createYouTubePlayer(el, events) {
   })
 }
 
-// Asks a small off-screen player about a video: title, channel and length. Needs no key and no
-// allowance, only a few seconds. null = the player can't play it (missing, private, not embeddable).
+// What YouTube says about a video, without an API key: title, channel and length, or null when it
+// can't be played here (missing, private, not allowed outside YouTube). A small off-screen player
+// gives the length; YouTube's public oEmbed address gives the channel, which the player leaves out.
 const PROBE_PLAY_MS = 2500 // no length by then: play it muted, which makes YouTube load it
 const PROBE_LIMIT_MS = 12_000
-export async function probeVideo(videoId) {
+export async function findVideo(videoId) {
+  const about = fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`, { signal: AbortSignal.timeout(4000) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null) // nice to have
+  const video = await askPlayer(videoId)
+  if (!video) return null
+  return { ...video, channelTitle: (await about)?.author_name || video.channelTitle }
+}
+
+async function askPlayer(videoId) {
   const YT = await loadYouTubeApi()
   const box = document.createElement('div')
   box.setAttribute('aria-hidden', 'true')

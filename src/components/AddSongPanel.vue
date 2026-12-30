@@ -2,9 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { addSong } from '../services/queue.js'
-import {
-  getVideos, parseYouTubeId, QuotaError, REJECT_COPY, addErrorMessage, lookupErrorMessage, searchVideos, validateVideo, withLength,
-} from '../lib/youtube.js'
+import { addErrorMessage, parseYouTubeId, REJECT_COPY, validateVideo } from '../lib/youtube.js'
+import { findVideo } from '../lib/youtubePlayer.js'
 import FavoriteButton from './FavoriteButton.vue'
 import { t } from '../lib/i18n.js'
 import SkeletonRows from './SkeletonRows.vue'
@@ -19,17 +18,16 @@ const emit = defineEmits(['added'])
 
 const auth = useAuthStore()
 const text = ref('')
-const results = ref([])
+const video = ref(null) // the pasted link's song
 const loading = ref(false)
 const error = ref('')
-const quota = ref('')
 const notice = ref('')
-const adding = ref(null) // videoId being added
-let seq = 0 // drops responses that arrive after a newer lookup started
+const adding = ref(false)
+let seq = 0 // drops answers that arrive after a newer link was pasted
 
 const input = ref(null)
 function focus() { input.value?.focus() }
-// The X in the box: empties it (results stay, like YouTube) and keeps typing there.
+// The X in the box: empties it, ready for another link.
 function clearText() {
   text.value = ''
   error.value = ''
@@ -40,94 +38,66 @@ defineExpose({ focus })
 const queued = computed(() => new Set(props.queuedIds))
 // Not a problem, just already done: shown with a tick instead of as an error.
 const HERE = ['already_queued', 'now_playing']
-const rows = computed(() =>
-  results.value.map((v) => ({
-    video: v,
-    check: validateVideo(v, { queuedIds: queued.value, nowPlayingId: props.nowPlayingId }),
-  })),
-)
+const check = computed(() => video.value
+  && validateVideo(video.value, { queuedIds: queued.value, nowPlayingId: props.nowPlayingId }))
 
-async function run(fetcher, emptyText) {
+// A pasted link shows its song right away; + (or Enter) queues it.
+watch(text, (q) => {
+  const id = parseYouTubeId(q)
+  if (id && id !== video.value?.videoId) lookUp(id)
+  else if (id) error.value = ''
+})
+
+async function lookUp(id) {
   const mine = ++seq
   loading.value = true
   error.value = ''
   notice.value = ''
-  quota.value = ''
+  video.value = null
   try {
-    const found = await fetcher()
+    const found = await findVideo(id)
     if (mine !== seq) return
-    results.value = found
-    if (!found.length) error.value = emptyText
+    video.value = found
+    if (!found) error.value = t('add.notFound')
   } catch (e) {
     if (mine !== seq) return
-    results.value = []
-    if (e instanceof QuotaError) quota.value = t('quota')
-    else {
-      console.error(e)
-      error.value = lookupErrorMessage(e)
-    }
+    console.error(e)
+    error.value = t('add.noReach')
   } finally {
     if (mine === seq) loading.value = false
   }
 }
 
-function lookUp(id) {
-  return run(() => getVideos([id]), t('search.notFound'))
-}
-
-// The input is exactly an 11-character id-like word (not a URL): it may be a
-// video id or just a search term, e.g. "nightcore12".
-const isBareId = (q, id) => q.trim() === id
-
-// A pasted link (or bare id) resolves right away: one cheap videos.list call.
-// A bare word that isn't a video stays quiet here; Search then searches it.
-watch(text, (q) => {
-  const id = parseYouTubeId(q)
-  if (!id) return
-  if (isBareId(q, id)) run(() => getVideos([id]), '')
-  else lookUp(id)
-})
-
-// Search only on an explicit press (search.list is expensive).
 function submit() {
-  const q = text.value.trim()
-  if (!q) return
-  const id = parseYouTubeId(q)
-  if (id) {
-    if (!loading.value && !error.value && results.value[0]?.videoId === id) return // already looked up on paste
-    if (!isBareId(q, id)) return lookUp(id)
-    // Not a URL: try it as an id, and search for the word if no such video exists.
-    return run(async () => {
-      const found = await getVideos([id])
-      return found.length ? found : searchVideos(q)
-    }, t('search.noResults'))
-  }
-  return run(() => searchVideos(q), t('search.noResults'))
+  if (loading.value || adding.value || !text.value.trim()) return
+  const id = parseYouTubeId(text.value)
+  if (!id) {
+    notice.value = ''
+    error.value = t('add.notLink')
+  } else if (id !== video.value?.videoId) lookUp(id) // it failed before: try again
+  else if (check.value.ok) add()
 }
 
-async function add(video) {
-  adding.value = video.videoId
+async function add() {
+  adding.value = true
   error.value = ''
   notice.value = ''
+  const song = video.value
   try {
-    const ready = await withLength(video)
-    const check = validateVideo(ready, { queuedIds: queued.value, nowPlayingId: props.nowPlayingId })
-    if (!check.ok) {
-      results.value = results.value.map((v) => (v.videoId === ready.videoId ? ready : v)) // the row says why
-      return
-    }
-    await addSong(props.groupId, ready, auth.user)
-    notice.value = t('search.added', { title: video.title })
-    emit('added', video)
+    await addSong(props.groupId, song, auth.user)
+    notice.value = t('add.added', { title: song.title })
+    text.value = '' // ready for the next link
+    video.value = null
+    emit('added', song)
   } catch (e) {
     error.value = addErrorMessage(e)
   } finally {
-    adding.value = null
+    adding.value = false
   }
 }
 
 // Channel and length, whichever are known.
-const details = (v) => [v.channelTitle, v.durationSec == null ? '' : fmt(v.durationSec)].filter(Boolean).join(' · ')
+const details = (v) => [v.channelTitle, fmt(v.durationSec)].filter(Boolean).join(' · ')
 
 function fmt(sec) {
   const m = Math.floor(sec / 60)
@@ -148,28 +118,32 @@ function fmt(sec) {
               v-model="text"
               class="input add-input"
               type="text"
-              :placeholder="t('search.placeholder')"
-              :aria-label="t('search.aria')"
+              inputmode="url"
+              :placeholder="t('add.placeholder')"
+              :aria-label="t('add.aria')"
               autocomplete="off"
               @keydown.esc="text && (clearText(), $event.preventDefault())"
             />
             <button
               v-if="text" class="clear-search" type="button"
-              :aria-label="t('search.clear')" :title="t('search.clearTitle')" @click="clearText"
+              :aria-label="t('add.clear')" :title="t('add.clearTitle')" @click="clearText"
             ><i class="bi bi-x-lg" aria-hidden="true"></i></button>
           </div>
           <div class="control">
-            <button class="button is-primary search-button" :class="{ 'is-loading': loading }" type="submit" :aria-label="t('search.button')" :title="t('search.button')"><span class="icon" aria-hidden="true"><i class="bi bi-search"></i></span></button>
+            <button class="button is-primary search-button" :class="{ 'is-loading': loading }" type="submit" :aria-label="t('add.button')" :title="t('add.button')"><span class="icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span></button>
           </div>
         </div>
       </form>
-      <p v-if="quota" class="notification mt-3 mb-0 quota-message" role="alert">{{ quota }}</p>
       <p v-if="error" class="help is-danger add-error" role="alert">{{ error }}</p>
       <p v-if="notice" class="help is-success add-notice" role="status">{{ notice }}</p>
 
-      <SkeletonRows v-if="loading && !rows.length" class="mt-3" />
-      <ul v-if="rows.length" class="mt-3 fade-in">
-        <li v-for="{ video, check } in rows" :key="video.videoId" class="media result-row">
+      <p v-if="!video && !loading && !error" class="is-size-7 has-text-grey mt-3 link-hint">
+        {{ t('add.hint') }} <a href="https://www.youtube.com/" target="_blank" rel="noopener">{{ t('add.openYouTube') }} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+      </p>
+
+      <SkeletonRows v-if="loading" :rows="1" class="mt-3" />
+      <ul v-if="video" :key="video.videoId" class="mt-3 fade-in">
+        <li class="media result-row">
           <figure class="media-left">
             <p class="image is-64x64 thumb"><img :src="video.thumbnail" alt="" /></p>
           </figure>
@@ -183,12 +157,12 @@ function fmt(sec) {
             <button
               v-if="check.ok"
               class="button add-button bare-plus"
-              :class="{ 'is-loading': adding === video.videoId }"
-              :disabled="!!adding"
+              :class="{ 'is-loading': adding }"
+              :disabled="adding"
               type="button"
-              :aria-label="t('search.addAria', { title: video.title })"
-              :title="t('search.addTitle')"
-              @click="add(video)"
+              :aria-label="t('add.addAria', { title: video.title })"
+              :title="t('add.addTitle')"
+              @click="add"
             ><span class="icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span></button>
             <FavoriteButton :video="video" :group-id="groupId" />
           </div>

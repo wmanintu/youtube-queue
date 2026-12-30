@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import en from '../../src/locales/en.js'
 import th from '../../src/locales/th.js'
 import { LANG_KEY, locale, setLocale, t } from '../../src/lib/i18n.js'
-import { REJECT_COPY, formatViews, regionName, addErrorMessage } from '../../src/lib/youtube.js'
+import { REJECT_COPY, addErrorMessage } from '../../src/lib/youtube.js'
 import LanguageMenu from '../../src/components/LanguageMenu.vue'
 
 beforeEach(() => setLocale('en'))
@@ -25,15 +25,11 @@ describe('i18n', () => {
     setLocale('xx') // unknown: ignored
     expect(locale.value).toBe('th')
   })
-  it('error copy, view counts and country names follow the language', () => {
+  it('error copy follows the language', () => {
     expect(REJECT_COPY.too_long).toBe('That song is longer than 15 minutes.')
-    expect(formatViews(1234567)).toBe('1.2M views')
-    expect(regionName('TH')).toBe('Thailand')
     setLocale('th')
     expect(REJECT_COPY.too_long).toBe('เพลงนี้ยาวเกิน 15 นาที')
     expect(addErrorMessage({ code: 'already_queued' })).toBe('เพลงนี้อยู่ในคิวแล้ว')
-    expect(formatViews(1234567)).toContain('การดู')
-    expect(regionName('TH')).toBe('ไทย')
   })
   it('the top-bar button reads EN or TH and switches the language on click', async () => {
     const w = mount(LanguageMenu)

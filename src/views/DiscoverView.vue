@@ -6,7 +6,6 @@ import { profilePhoto } from '../lib/avatar.js'
 import { watchGroups } from '../services/groups.js'
 import GroupHistoryCard from '../components/GroupHistoryCard.vue'
 import SkeletonRows from '../components/SkeletonRows.vue'
-import MusicCharts from '../components/MusicCharts.vue'
 import { usePageTitle } from '../lib/pageTitle.js'
 import { t } from '../lib/i18n.js'
 
@@ -42,9 +41,7 @@ onBeforeUnmount(unsubGroups)
   <section class="section">
     <h1 class="title">{{ t('discover.title') }}</h1>
 
-    <MusicCharts />
-
-    <h2 class="title is-4 mt-6 slash-head">{{ t('discover.spacesTitle') }}</h2>
+    <h2 class="title is-4 slash-head">{{ t('discover.spacesTitle') }}</h2>
     <p class="subtitle is-6 has-text-grey">{{ t('discover.spacesNote') }}</p>
     <SkeletonRows v-if="!groupsLoaded" />
     <p v-else-if="!groups.length" class="has-text-grey groups-empty fade-in">{{ t('discover.spacesEmpty') }}</p>

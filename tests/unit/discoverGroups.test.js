@@ -34,8 +34,7 @@ const played = (i, videoId = `v${String(i).padStart(10, '0')}`) => ({
 
 let pinia
 beforeEach(() => { pinia = createPinia(); setActivePinia(pinia); vi.clearAllMocks(); h.historyCbs = {}; h.queueCbs = {} })
-// The YouTube charts have their own tests (musicCharts.test.js).
-const mountIt = () => mount(DiscoverView, { global: { plugins: [pinia], stubs: { MusicCharts: true } } })
+const mountIt = () => mount(DiscoverView, { global: { plugins: [pinia] } })
 
 describe('Discover: what each group played', () => {
   it('one card per group: now playing, the last 5 played, and See all', async () => {

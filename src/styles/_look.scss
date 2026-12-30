@@ -55,7 +55,7 @@ main a:not(.button, .group-card-link, .profile-link, .dropdown-item) {
 .title, .modal-card-title, .group-name { font-family: var(--ms-display); font-weight: 600; font-synthesis: none; letter-spacing: 0; }
 h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
 :lang(th) h1.title { line-height: 1.35; }
-.heading, .np-time, .group-count, .chart-rank, .song-rank, .played-at { font-family: var(--ms-mono); }
+.heading, .np-time, .group-count, .song-rank, .played-at { font-family: var(--ms-mono); }
 .heading { font-size: 0.8rem; letter-spacing: 0.04em; }
 
 // "/ UP NEXT" under a thin rule. On the row that holds an h2 or h3.
@@ -128,11 +128,6 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
   border-radius: 0; font-family: var(--ms-mono);
   &:not(body) { background: var(--ms-mark); color: var(--ms-on-mark); }
 }
-.tag.genre-chip {
-  border: 1px solid var(--ms-ink); border-radius: 999px; background: transparent; color: var(--ms-ink); padding-inline: 1.1em;
-  &:hover { background: var(--ms-mark); color: var(--ms-on-mark); }
-  &.is-primary { background: var(--ms-brand); color: var(--ms-on-brand); }
-}
 .progress {
   border-radius: 0; height: 0.75rem; border: 1px solid var(--ms-ink); background: var(--ms-raised);
   &::-webkit-progress-bar { background: var(--ms-raised); }
@@ -154,7 +149,7 @@ h1.title { font-size: clamp(1.6rem, 3.6vw, 2.9rem); line-height: 1.15; }
 .section img:not(.is-rounded, .avatar) { border-radius: 0; }
 
 // Pictures that are still loading hold their place in grey.
-.thumb, .np-thumb, .card-thumb, .chart-thumb, .history-thumb, .group-history img { background: var(--ms-sunk); }
+.thumb, .np-thumb, .card-thumb, .history-thumb, .group-history img { background: var(--ms-sunk); }
 
 // ---- Motion ----
 // Short, and only opacity and transform. `fade-in`: content that takes a placeholder's place.

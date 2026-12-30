@@ -16,7 +16,7 @@ value() { sed -nE "s/^$1=//p" .env | tail -1 | sed -E "s/[[:space:]]+$//; s/^[\"
 fail() { echo "::error::PRODUCTION_ENV: $1"; exit 1; }
 
 missing=()
-for name in VITE_FB_PROJECT_ID VITE_FB_API_KEY VITE_FB_AUTH_DOMAIN VITE_FB_DATABASE_URL VITE_FB_APP_ID VITE_YT_API_KEY; do
+for name in VITE_FB_PROJECT_ID VITE_FB_API_KEY VITE_FB_AUTH_DOMAIN VITE_FB_DATABASE_URL VITE_FB_APP_ID; do
   [ -n "$(value $name)" ] || missing+=("$name")
 done
 if [ ${#missing[@]} -gt 0 ]; then
