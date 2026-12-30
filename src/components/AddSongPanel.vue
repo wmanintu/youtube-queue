@@ -126,6 +126,9 @@ async function add(video) {
   }
 }
 
+// Channel and length, whichever are known.
+const details = (v) => [v.channelTitle, v.durationSec == null ? '' : fmt(v.durationSec)].filter(Boolean).join(' · ')
+
 function fmt(sec) {
   const m = Math.floor(sec / 60)
   const s = String(sec % 60).padStart(2, '0')
@@ -172,7 +175,7 @@ function fmt(sec) {
           </figure>
           <div class="media-content">
             <p class="is-size-6 has-text-weight-semibold result-title">{{ video.title }}</p>
-            <p class="is-size-7 has-text-grey">{{ video.channelTitle }}<template v-if="video.durationSec != null"> · {{ fmt(video.durationSec) }}</template></p>
+            <p class="is-size-7 has-text-grey">{{ details(video) }}</p>
             <p v-if="!check.ok && HERE.includes(check.reason)" class="is-size-7 reject-reason is-here"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ REJECT_COPY[check.reason] }}</p>
             <p v-else-if="!check.ok" class="is-size-7 has-text-danger reject-reason">{{ REJECT_COPY[check.reason] }}</p>
           </div>
