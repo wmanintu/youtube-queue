@@ -42,7 +42,7 @@ npm install
 3. Create a **Firestore** database and a **Realtime Database** (the latter is only used for the server-clock offset, which keeps the progress bar and every device's video in sync).
 4. Add a Web app and copy its config values.
 5. Optional: restrict sign-in to your company. In Firestore create document `config/app` with field `allowedEmailDomain` (string, for example `acme.com`). When set, only verified emails at that domain can write. If the document or field is missing, any Google account can sign in.
-6. Optional: name the site's owner, who can rename or delete any room. In Firestore, in the same `config/app` document, add the field `adminUid` (string) with your **User UID** from Authentication → Users.
+6. The site's owner can rename or delete any room. For your own copy, replace the user id in `isAdmin()` in `firestore.rules` and in `SITE_OWNER_UID` in `src/services/groups.js`; or, in the same `config/app` document, add the field `adminUid` (string) with your **User UID** from Authentication → Users.
 
 ## YouTube
 

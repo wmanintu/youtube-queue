@@ -1,10 +1,13 @@
 // @vitest-environment node
-import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest'
+import { describe, it, beforeAll, beforeEach, afterAll, vi } from 'vitest'
 import { assertSucceeds, assertFails } from '@firebase/rules-unit-testing'
 import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, writeBatch, serverTimestamp, Timestamp,
 } from 'firebase/firestore'
 import { setup, as, seed } from './helpers.js'
+import { SITE_OWNER_UID } from '../../src/services/groups.js'
+
+vi.mock('../../src/firebase.js', () => ({ db: {} }))
 
 let env
 beforeAll(async () => { env = await setup() })
@@ -253,6 +256,8 @@ describe('speaker writes', () => {
     await assertFails(updateDoc(doc(as(env, 'owner'), G), { name: 'New', createdBy: 'eve' }))
     await assertSucceeds(rename(as(env, 'owner')))
     await assertFails(rename(as(env, 'boss')))
+    await assertSucceeds(rename(as(env, SITE_OWNER_UID))) // page and rules name the same account
+    await assertFails(rename(as(env, SITE_OWNER_UID, { firebase: { sign_in_provider: 'anonymous' } })))
     await seed(env, (db) => setDoc(doc(db, 'config/app'), { adminUid: 'boss' }))
     await assertSucceeds(rename(as(env, 'boss')))
     await assertFails(rename(as(env, 'sam')))

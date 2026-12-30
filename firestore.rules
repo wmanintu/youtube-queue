@@ -24,10 +24,12 @@ service cloud.firestore {
       return request.auth != null
           && (request.auth.token.firebase.sign_in_provider == 'anonymous' || domainOk());
     }
-    // The site's owner (config/app.adminUid, set in the console) may also rename or delete any space.
+    // The site's owner may also rename or delete any space: this account (the same id as in
+    // services/groups.js), or the one in config/app.adminUid.
     function isAdmin() {
-      return exists(/databases/$(database)/documents/config/app)
-          && cfg().get('adminUid', '') == request.auth.uid;
+      return request.auth.uid == 'QIQfIjHHiadxjKbSLwlnrBkt9DW2'
+          || (exists(/databases/$(database)/documents/config/app)
+              && cfg().get('adminUid', '') == request.auth.uid);
     }
     function ytThumb(s) {
       return s is string && s.size() <= 500 && s.matches('^https://i[0-9]?[.]ytimg[.]com/.*');

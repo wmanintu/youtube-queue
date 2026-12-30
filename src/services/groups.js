@@ -51,9 +51,12 @@ export function requestSkip(groupId, videoId, uid) {
   return updateDoc(doc(db, 'groups', groupId), { skipRequest: { videoId, at: serverTimestamp(), byUid: uid } })
 }
 
-// ---- Rename / delete: whoever made the space, or the site's owner (config/app.adminUid) ----
+// ---- Rename / delete: whoever made the space, or the site's owner ----
+
+export const SITE_OWNER_UID = 'QIQfIjHHiadxjKbSLwlnrBkt9DW2' // the same id as in firestore.rules (isAdmin)
 
 export async function isSiteOwner(uid) {
+  if (uid === SITE_OWNER_UID) return true
   const snap = await getDoc(doc(db, 'config', 'app'))
   return !!uid && snap.exists() && snap.data().adminUid === uid
 }
