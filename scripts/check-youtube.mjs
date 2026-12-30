@@ -13,15 +13,19 @@ async function ask(endpoint, params, site) {
   const why = body.error?.details?.find((d) => d.reason)?.reason ?? body.error?.errors?.[0]?.reason ?? 'unknown'
   return { ok: res.ok, why: `${res.status} ${why}`, found: body.items?.length ?? 0 }
 }
+const words = { part: 'snippet', q: 'kanye', type: 'video', videoEmbeddable: 'true', maxResults: '10' }
 const one = { part: 'id', id: 'dQw4w9WgXcQ' }
 const sites = [`https://${process.env.PROJECT}.firebaseapp.com/`, `https://${process.env.PROJECT}.web.app/`]
 const [search, first, second, stranger] = await Promise.all([
-  ask('search', { part: 'snippet', q: 'kanye', type: 'video', videoEmbeddable: 'true', maxResults: '10' }, sites[0]),
-  ...[...sites, 'https://example.com/'].map((site) => ask('videos', one, site)),
+  ask('search', words, sites[0]),
+  ...sites.map((site) => ask('videos', one, site)),
+  ask('search', words, 'https://example.com/'),
 ])
 console.log(search.ok ? `::notice::YouTube search: works, ${search.found} found` : `::warning::YouTube search: refused, ${search.why}`)
 for (const [i, r] of [first, second].entries()) {
   console.log(r.ok ? `::notice::YouTube song lengths from ${sites[i]}: work` : `::warning::YouTube song lengths from ${sites[i]}: refused, ${r.why}`)
 }
-if (stranger.ok) console.log("::warning::The YouTube key also works from other websites. Restrict it to this site's address (README, YouTube search).")
-else console.log(`::notice::YouTube key from another website: refused, ${stranger.why}`)
+// Only a "blocked" answer proves the restriction; a used-up allowance, for one, says nothing about it.
+if (/BLOCKED/.test(stranger.why)) console.log(`::notice::YouTube key from another website: refused, as it should be (${stranger.why})`)
+else if (stranger.ok) console.log("::warning::The YouTube key also works from other websites. Restrict it to this site's address (README, YouTube).")
+else console.log(`::warning::Couldn't tell whether the YouTube key is restricted to this site: ${stranger.why}`)
